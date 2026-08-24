@@ -1,10 +1,4 @@
-"""Distribution checks: training-domain coverage and split drift.
-
-A surrogate is only trustworthy inside the region it was trained on. These
-checks compare the train / validation / test input distributions and flag test
-points that sit outside the training domain, where the model is extrapolating
-rather than interpolating.
-"""
+"""Distribution checks: training-domain coverage and drift between splits."""
 
 from __future__ import annotations
 
@@ -21,24 +15,16 @@ def coverage(**context: Any) -> CheckResult:
 
     For each input feature the check takes the ``[min, max]`` envelope of the
     training data and counts the fraction of test points that fall outside it.
-    A point outside the envelope on any feature is extrapolated, not
-    interpolated, and the surrogate has no training support there. Assumes the
-    train and test splits share the same feature columns and that rows are
-    comparable samples.
+    Assumes the train and test splits share the same feature columns.
 
     Verdict is on the fraction of test points that are out of domain: above
-    the fail threshold -> FAIL (a substantial share of test points has no
-    training support), above the warn threshold -> WARN (a small but real
-    share is extrapolated), otherwise PASS. By default the warn threshold
-    adapts upward for small samples, since even iid draws from the training
-    distribution land outside the observed envelope at a rate of about
-    ``2 * n_features / (n_train + 1)``, so healthy data rarely warns; explicit
-    ``warn_frac`` / ``fail_frac`` values under ``metadata['coverage']``
-    override this and are used verbatim. An optional ``margin`` (fraction of
-    each feature range added to the envelope, default 0) lives there too. The
-    effective thresholds are echoed in the metrics. Needs ``X_train`` and
-    ``X_test``; SKIPs otherwise. Set ``metadata['make_figures'] = True`` to
-    attach a per-feature bar chart.
+    ``fail_frac`` -> FAIL, above ``warn_frac`` -> WARN, otherwise PASS. Both
+    live under ``metadata['coverage']``. When not given, the thresholds scale
+    with sample size (iid draws fall outside the training envelope at a rate
+    of about ``2 * n_features / (n_train + 1)``). An optional ``margin``
+    (fraction of each feature range added to the envelope, default 0) lives
+    there too. Needs ``X_train`` and ``X_test``; SKIPs otherwise. Set
+    ``metadata['make_figures'] = True`` to attach a per-feature bar chart.
     """
     name = "distribution.coverage"
     metadata = context.get("metadata") or {}
@@ -56,9 +42,6 @@ def coverage(**context: Any) -> CheckResult:
     if x_train.shape[1] != x_test.shape[1]:
         return skip(name, "X_train and X_test have differing feature dimensions")
 
-    # Adaptive defaults: iid test data lands outside the observed train
-    # envelope at roughly this rate, so warn only well above it. Explicit
-    # metadata thresholds are used verbatim.
     n_train, n_features = x_train.shape
     m = x_test.shape[0]
     expected = min(1.0, 2.0 * n_features / (n_train + 1))
@@ -154,21 +137,15 @@ def drift(**context: Any) -> CheckResult:
     between the training marginal and each held-out marginal (validation and
     test). The KS distance is in ``[0, 1]``; larger means the distributions
     differ more. Assumes each column is the same feature across splits. The
-    verdict is on the worst feature across comparisons: above the fail
-    threshold -> FAIL (the held-out split is clearly not sampled like the
-    training data), above the warn threshold -> WARN (moderate drift worth
-    inspecting), otherwise PASS. By default the thresholds adapt upward for
-    small samples, using the two-sample KS critical scale
-    ``1.7 * sqrt((n + m) / (n * m))`` per comparison, so that data drawn iid
-    from the training distribution rarely warns; explicit ``warn_ks`` /
-    ``fail_ks`` values under ``metadata['drift']`` override this and are used
-    verbatim. The effective thresholds for the worst comparison are echoed in
-    the metrics.
+    verdict is on the worst feature across comparisons: above ``fail_ks`` ->
+    FAIL, above ``warn_ks`` -> WARN, otherwise PASS. Both live under
+    ``metadata['drift']``. When not given, the thresholds scale with sample
+    size using the two-sample KS critical scale ``1.7 * sqrt((n + m) / (n * m))``
+    per comparison.
 
-    A drifted marginal does not by itself mean the surrogate is wrong, but it
-    tells you the held-out data is not sampled like the training data, which is
-    often why coverage and error checks then fail. Needs ``X_train`` and at
-    least one of ``X_val`` / ``X_test``; SKIPs otherwise. Set
+    Drift does not by itself mean the surrogate is wrong, but it is often why
+    the coverage and error checks then fail. Needs ``X_train`` and at least one
+    of ``X_val`` / ``X_test``; SKIPs otherwise. Set
     ``metadata['make_figures'] = True`` for a per-feature KS bar chart plus a
     histogram and quantile-quantile view of the worst-drifting feature.
     """
@@ -197,8 +174,6 @@ def drift(**context: Any) -> CheckResult:
     if not comparisons:
         return skip(name, "need X_val or X_test with matching feature dimensions")
 
-    # Per-comparison effective thresholds: adaptive by default so that iid
-    # samples rarely exceed them, verbatim when set in metadata.
     thresholds = {}
     for label in comparisons:
         m = others[label].shape[0]
@@ -219,7 +194,7 @@ def drift(**context: Any) -> CheckResult:
         else:
             rank = 0
         ranked.append((rank, value, label, j))
-    rank, worst, worst_label, worst_feature = max(ranked)
+    rank, worst, worst_label, worst_feature = max(ranked, key=lambda r: (r[0], r[1]))
     warn_ks, fail_ks = thresholds[worst_label]
 
     all_ks = np.concatenate(list(comparisons.values()))
@@ -251,7 +226,6 @@ def drift(**context: Any) -> CheckResult:
         )
         if n_feat <= 30:
             ax.set_xticks(np.arange(n_feat))
-        # Headroom above the fail line so the legend does not sit on it.
         ax.set_ylim(0, max(fail_line * 1.35, float(np.nanmax(ks)) * 1.2))
         ax.set_xlabel("input feature")
         ax.set_ylabel("KS distance")
@@ -260,8 +234,7 @@ def drift(**context: Any) -> CheckResult:
         fig.tight_layout()
         figures.append(fig)
 
-        # Histogram (doubles as a density plot) and quantile-quantile view of
-        # the worst-drifting feature of the worst comparison.
+        # Histogram and quantile-quantile view of the worst-drifting feature.
         train_col = x_train[:, worst_feature]
         other_col = others[worst_label][:, worst_feature]
         fig2, (ax_hist, ax_qq) = plt.subplots(1, 2, figsize=(8, 3))

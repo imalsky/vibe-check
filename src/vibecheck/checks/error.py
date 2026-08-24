@@ -1,10 +1,4 @@
-"""Error checks: pointwise and field-level accuracy diagnostics.
-
-Aggregate error hides local failure. These checks produce the numbers and plots
-that make error legible: predicted-vs-true, residual histograms, per-channel
-error tables, and (for spatial-field surrogates) true / predicted / percent-
-error maps.
-"""
+"""Error checks: pointwise metrics and field-level error maps."""
 
 from __future__ import annotations
 
@@ -26,8 +20,7 @@ def pointwise(**context: Any) -> CheckResult:
 
     Runs ``predict`` on ``X_test`` and compares to ``y_test``, reporting RMSE,
     MAE, max absolute error, R^2, and a skill score relative to the naive
-    baseline of always predicting the (per-channel) training mean. A useful
-    surrogate must beat that baseline.
+    baseline of always predicting the (per-channel) training mean.
 
     Verdict:
 
@@ -38,11 +31,10 @@ def pointwise(**context: Any) -> CheckResult:
     - positive but low skill (below ``warn_skill``, default 0.5) -> WARN;
     - otherwise PASS.
 
-    A prediction is only reshaped to ``y_test``'s shape when the two shapes
-    agree after dropping size-1 axes; any other mismatch is a FAIL rather than
-    a silent reshape. The training-mean baseline is used only when ``y_train``
-    has the same per-sample shape as ``y_test``; otherwise skill falls back to
-    R^2 and the details say so. Effective thresholds are echoed in the metrics.
+    A prediction is reshaped to ``y_test``'s shape only when the two shapes
+    agree after dropping size-1 axes. The training-mean baseline is used only
+    when ``y_train`` has the same per-sample shape as ``y_test``; otherwise
+    skill falls back to R^2 and the details say so.
 
     Needs ``predict``, ``X_test``, and ``y_test``; SKIPs otherwise. Set
     ``metadata['make_figures'] = True`` for a predicted-vs-true scatter and a
@@ -57,7 +49,7 @@ def pointwise(**context: Any) -> CheckResult:
     if predict is None or y_test is None or x_test is None:
         return skip(name, "need predict, X_test, and y_test")
 
-    y_true = np.asarray(y_test, dtype=float)
+    y_true = y_test
     try:
         y_hat = np.asarray(predict(np.asarray(x_test)), dtype=float)
     except Exception as exc:
@@ -133,9 +125,6 @@ def pointwise(**context: Any) -> CheckResult:
     figures = []
     plt = want_figures(context)
     if plt is not None and resid.size:
-        # Figures are built from the finite values only, so non-finite
-        # predictions still reach the FAIL verdict instead of crashing
-        # matplotlib on infinite axis limits or histogram ranges.
         finite = np.isfinite(yt) & np.isfinite(yp)
         yt_f, yp_f, resid_f = yt[finite], yp[finite], resid[finite]
         if yt_f.size:
@@ -202,8 +191,7 @@ def field(**context: Any) -> CheckResult:
     """Field-level error for spatial-field surrogates: percent-error maps.
 
     For surrogates whose output is a spatial field (a 1-D profile, a 2-D map,
-    etc.) aggregate error is especially misleading, because a low mean can hide
-    a localized failure. This check reports the field RMSE, the mean and max
+    etc.) this check reports the field RMSE, the mean and max
     absolute percent error (per sample, normalized by that sample's mean
     magnitude), the worst sample, and a skill score against the mean-field
     baseline.
@@ -215,12 +203,10 @@ def field(**context: Any) -> CheckResult:
 
     Verdict: NaN/inf or shape mismatch -> FAIL; no skill vs the mean field ->
     FAIL; mean percent error above ``fail_pct`` (default 20) -> FAIL; above
-    ``warn_pct`` (default 5) -> WARN; otherwise PASS. Predictions are only
-    reshaped to ``y_test``'s shape when the two shapes agree after dropping
-    size-1 axes; any other mismatch is a FAIL. The mean-field baseline uses
-    ``y_train`` only when its per-sample shape matches ``y_test``; otherwise
-    the baseline is derived from ``y_test`` itself and the details say so.
-    Effective thresholds are echoed in the metrics. With
+    ``warn_pct`` (default 5) -> WARN; otherwise PASS. Shapes are handled as in
+    ``pointwise``. The mean-field baseline uses ``y_train`` only when its
+    per-sample shape matches ``y_test``; otherwise it is derived from
+    ``y_test`` and the details say so. With
     ``metadata['make_figures'] = True`` a side-by-side true / predicted /
     percent-error panel for the worst sample (largest per-sample percent
     error) is attached; the figure is skipped when predictions are not finite.
@@ -234,7 +220,7 @@ def field(**context: Any) -> CheckResult:
     if predict is None or y_test is None or x_test is None:
         return skip(name, "need predict, X_test, and y_test")
 
-    y_true = np.asarray(y_test, dtype=float)
+    y_true = y_test
     field_shape = y_true.shape[1:]
     field_size = int(np.prod(field_shape)) if field_shape else 0
     min_field = int(cfg.get("min_field_size", 16))
@@ -304,8 +290,6 @@ def field(**context: Any) -> CheckResult:
     figures = []
     plt = want_figures(context)
     if plt is not None and all_finite:
-        # Skipped for non-finite predictions so the FAIL verdict below is
-        # reached instead of matplotlib crashing on NaN/inf data.
         figures = _field_figures(plt, y_true[worst], y_hat[worst])
 
     if not all_finite:

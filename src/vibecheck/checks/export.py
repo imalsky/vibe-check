@@ -1,9 +1,4 @@
-"""Export checks: does the saved model reproduce the in-memory one.
-
-A surrogate that is accurate in a notebook but diverges once exported to ONNX /
-TorchScript / a saved checkpoint is not reproducible. This check runs the same
-inputs through both paths and reports the largest discrepancy.
-"""
+"""Export check: the exported model against the in-memory one."""
 
 from __future__ import annotations
 

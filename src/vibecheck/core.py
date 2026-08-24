@@ -1,12 +1,10 @@
-"""Core types and the top-level orchestrator.
-
-This module defines the shared contract (``Status``, ``CheckResult``, ``Report``)
-and the :func:`check` entry point. The individual diagnostics live in
-``vibecheck.checks`` and are registered here at import time.
-"""
+"""Core types (``Status``, ``CheckResult``, ``Report``) and the ``check`` entry point."""
 
 from __future__ import annotations
 
+import base64
+import html
+import io
 import math
 import warnings
 from collections.abc import Callable
@@ -16,11 +14,9 @@ from typing import Any
 
 
 class Status(Enum):
-    """Outcome of a single check.
+    """Outcome of one check.
 
-    ``SKIP`` (not applicable / inputs missing) and ``ERROR`` (the check itself
-    raised) are deliberately distinct from ``PASS`` so a report never claims to
-    have tested something it did not.
+    ``SKIP`` (inputs missing) and ``ERROR`` (the check raised) are distinct from ``PASS``.
     """
 
     PASS = "pass"
@@ -31,14 +27,11 @@ class Status(Enum):
 
     @property
     def rank(self) -> int:
-        """Severity order used to aggregate statuses (higher is worse).
+        """Severity order used to aggregate statuses (higher is worse). SKIP ranks below PASS."""
+        return _RANK[self.value]
 
-        ``SKIP`` ranks below ``PASS``: a report with one passed check and nine
-        skipped checks passed something, so its overall status is ``PASS``, not
-        ``SKIP``.
-        """
-        order = {"skip": 0, "pass": 1, "warn": 2, "fail": 3, "error": 4}
-        return order[self.value]
+
+_RANK = {"skip": 0, "pass": 1, "warn": 2, "fail": 3, "error": 4}
 
 
 @dataclass
@@ -66,12 +59,7 @@ class Report:
         self.results.append(result)
 
     def summary(self) -> Status:
-        """Worst status across all checks. Useful for gating CI.
-
-        An empty report returns ``SKIP``. A report where anything passed and
-        nothing warned, failed, or errored returns ``PASS``; ``SKIP`` is the
-        overall status only when every check skipped.
-        """
+        """Worst status across all checks. An empty report returns ``SKIP``."""
         if not self.results:
             return Status.SKIP
         return max((r.status for r in self.results), key=lambda s: s.rank)
@@ -85,14 +73,10 @@ class Report:
         return sorted(self.results, key=lambda r: r.status.rank, reverse=True)
 
     def to_markdown(self, path: str | None = None, *, title: str = "vibe-check report") -> str:
-        """Render the report as markdown and return it (optionally writing ``path``).
+        """Render the report as markdown and return it, writing ``path`` if given.
 
-        The report opens with the overall status and a worst-first summary
-        table, followed by one section per check in the order the checks ran.
-        ``details`` is emitted as raw markdown; figures are only rendered by
-        :meth:`to_html`, so a check with figures gets a pointer line here.
-        Metric values are formatted for display; the full-precision numbers
-        stay available on each result's ``metrics`` dict.
+        Figures are only rendered by :meth:`to_html`; here a check with figures
+        gets a pointer line.
         """
         lines = [f"# {_oneline(title)}", "", f"Overall: **{self.summary().value.upper()}**", ""]
         if not self.results:
@@ -128,17 +112,11 @@ class Report:
         return text
 
     def to_html(self, path: str | None = None, *, title: str = "vibe-check report") -> str:
-        """Render the report as a single self-contained HTML document.
+        """Render the report as one self-contained HTML document, writing ``path`` if given.
 
-        Figures are embedded as base64 PNG so the file has no external
-        dependencies. Any figure object exposing ``savefig(buffer, format=...)``
-        (such as a matplotlib ``Figure``) is supported; matplotlib itself is
-        never imported here, so the core stays numpy-only. A figure that cannot
-        be rendered is skipped with a visible note rather than raising, and all
-        text is HTML-escaped.
+        Figures are embedded as base64 PNG. Any object with a ``savefig(buffer, format=...)``
+        method works, so matplotlib is not imported here.
         """
-        import html
-
         overall = self.summary().value
         safe_title = html.escape(_oneline(title))
         parts = [
@@ -227,9 +205,7 @@ class Report:
         return text
 
 
-# Status value -> (text color, badge background), shared by the HTML renderer.
-# ERROR gets its own color so a crashed check is visually distinct from a
-# check that ran and failed.
+# Status value -> (text color, badge background) for the HTML renderer.
 _STATUS_COLORS = {
     "pass": ("#1a7f37", "#dafbe1"),
     "warn": ("#9a6700", "#fff8c5"),
@@ -251,15 +227,12 @@ def _anchor(name: str) -> str:
 
 
 def _oneline(text: str) -> str:
-    """Collapse whitespace runs and newlines: these fields are one line by contract."""
+    """Collapse whitespace runs and newlines into single spaces."""
     return " ".join(str(text).split())
 
 
 def _format_metric(value: Any) -> str:
-    """Format a metric for display: ints without '.0', floats to 4 significant digits.
-
-    Display-only; the machine-readable ``metrics`` dict keeps full precision.
-    """
+    """Format a metric for display: integers without '.0', floats to 4 significant digits."""
     try:
         v = float(value)
     except (TypeError, ValueError):
@@ -270,18 +243,10 @@ def _format_metric(value: Any) -> str:
 
 
 def _encode_figure(fig: Any) -> str | None:
-    """Encode a figure as a base64 PNG string, or return None if it cannot be.
-
-    Duck-typed on ``savefig`` so matplotlib is not imported by the core. Any
-    rendering failure is swallowed and reported as None so one bad figure never
-    sinks a report.
-    """
+    """Encode a figure as a base64 PNG string, or return None if it has no ``savefig`` or fails."""
     savefig = getattr(fig, "savefig", None)
     if savefig is None:
         return None
-    import base64
-    import io
-
     try:
         buffer = io.BytesIO()
         savefig(buffer, format="png", bbox_inches="tight")
@@ -290,14 +255,11 @@ def _encode_figure(fig: Any) -> str | None:
         return None
 
 
-# The registry of checks the orchestrator runs, populated at import time by
-# _register_default_checks() below. Each check was added in the same change
-# that implemented and tested it, so the registry never holds a stub.
+# Checks the orchestrator runs, populated at import time by _register_default_checks().
 _REGISTERED_CHECKS: list[Callable[..., CheckResult]] = []
 
 
-# Top-level metadata keys read by the registered checks; used to warn on typos.
-# Kept in sync with the table in docs/VALIDATION_CONTRACT.md.
+# Top-level metadata keys the checks read; keep in sync with docs/VALIDATION_CONTRACT.md.
 _KNOWN_METADATA_KEYS = frozenset(
     {
         "normalization",
@@ -320,20 +282,13 @@ _KNOWN_METADATA_KEYS = frozenset(
 
 def _warn_unknown_metadata_keys(metadata: dict[str, Any]) -> None:
     unknown = sorted(set(metadata) - _KNOWN_METADATA_KEYS)
-    if not unknown:
-        return
-    import difflib
-
-    hints = []
-    for key in unknown:
-        close = difflib.get_close_matches(key, _KNOWN_METADATA_KEYS, n=1)
-        hints.append(f"'{key}'" + (f" (did you mean '{close[0]}'?)" if close else ""))
-    warnings.warn(
-        "unrecognized metadata key(s) ignored by all checks: "
-        + ", ".join(hints)
-        + "; see the metadata table in docs/VALIDATION_CONTRACT.md",
-        stacklevel=3,
-    )
+    if unknown:
+        warnings.warn(
+            "unrecognized metadata key(s) ignored by all checks: "
+            + ", ".join(repr(k) for k in unknown)
+            + "; see the metadata table in docs/VALIDATION_CONTRACT.md",
+            stacklevel=3,
+        )
 
 
 def check(
@@ -347,15 +302,13 @@ def check(
     y_test: Any = None,
     metadata: dict[str, Any] | None = None,
 ) -> Report:
-    """Run the registered diagnostics over a surrogate and return a Report.
+    """Run every registered check over a surrogate and return a Report.
 
-    Parameters mirror ``docs/VALIDATION_CONTRACT.md``. ``predict`` maps a batch
-    of inputs to a batch of predicted outputs (numpy in, numpy out). The data
-    splits and ``metadata`` are optional; every registered check runs, and a
-    check whose required inputs were not given returns ``Status.SKIP`` rather
-    than passing silently. A check that raises is recorded as ``Status.ERROR``
-    without sinking the rest of the run. Unrecognized top-level ``metadata``
-    keys trigger a ``UserWarning`` so a typo cannot silently disable a check.
+    ``predict`` maps a batch of inputs to a batch of outputs (numpy in, numpy
+    out). The data splits and ``metadata`` are optional. A check whose inputs
+    were not given returns ``Status.SKIP``; a check that raises is recorded as
+    ``Status.ERROR`` and the run continues. Unrecognized top-level ``metadata``
+    keys trigger a ``UserWarning``.
     """
     report = Report()
     metadata = metadata or {}
@@ -370,7 +323,7 @@ def check(
     for check_fn in _REGISTERED_CHECKS:
         try:
             report.add(check_fn(**context))
-        except Exception as exc:  # a broken check must not sink the whole run
+        except Exception as exc:
             report.add(
                 CheckResult(
                     name=getattr(check_fn, "check_name", check_fn.__name__),
@@ -382,12 +335,7 @@ def check(
 
 
 def _register_default_checks() -> None:
-    """Populate the registry with the ten implemented checks.
-
-    Imported here, at module load, rather than at the top of the file: the
-    check modules import ``CheckResult`` from this module, so importing them at
-    the top would create a cycle.
-    """
+    """Populate the registry. Imported here because the check modules import from this one."""
     from .checks import (
         calibration,
         constraints,

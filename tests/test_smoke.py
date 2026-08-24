@@ -57,7 +57,7 @@ def test_unknown_metadata_key_warns():
     def predict(x):
         return np.asarray(x)
 
-    with pytest.warns(UserWarning, match="normalisation.*did you mean 'normalization'"):
+    with pytest.warns(UserWarning, match="normalisation"):
         vc.check(predict=predict, X_test=np.zeros((4, 2)), metadata={"normalisation": {}})
     # Known keys stay silent.
     with warnings.catch_warnings():

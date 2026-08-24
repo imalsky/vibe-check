@@ -1,9 +1,4 @@
-"""Calibration checks: are stated uncertainties honest.
-
-If a surrogate reports uncertainty, the empirical coverage should match the
-stated level. This module compares nominal vs empirical coverage, in the spirit
-of distribution-free / conformal prediction (Angelopoulos & Bates 2021).
-"""
+"""Calibration check: stated uncertainty against observed coverage."""
 
 from __future__ import annotations
 
@@ -29,11 +24,11 @@ def coverage(**context: Any) -> CheckResult:
     The verdict is on the largest gap between empirical and nominal coverage:
     above ``fail_tol`` (default 0.15) -> FAIL, above ``warn_tol`` (default
     0.07) -> WARN, otherwise PASS. Empirical coverage below nominal means the
-    intervals are too narrow (overconfident); above means too wide. A raised
-    ``predict``, or a predicted mean whose shape cannot be aligned with
-    ``y_test``, is a FAIL. Thresholds live under ``metadata['calibration']``
-    and are echoed in the metrics. SKIPs when no uncertainty is given.
-    Set ``metadata['make_figures'] = True`` for a reliability plot.
+    intervals are too narrow; above means too wide. A raised ``predict``, or a
+    predicted mean whose shape cannot be aligned with ``y_test``, is a FAIL.
+    Thresholds live under ``metadata['calibration']``. SKIPs when no
+    uncertainty is given. Set ``metadata['make_figures'] = True`` for a
+    reliability plot.
     """
     name = "calibration.coverage"
     metadata = context.get("metadata") or {}
@@ -44,7 +39,7 @@ def coverage(**context: Any) -> CheckResult:
     if predict is None or y_test is None or x_test is None:
         return skip(name, "need predict, X_test, and y_test")
 
-    y_true = np.asarray(y_test, dtype=float)
+    y_true = y_test
     try:
         out = predict(np.asarray(x_test))
     except Exception as exc:
@@ -91,11 +86,7 @@ def coverage(**context: Any) -> CheckResult:
     nominal = {k: math.erf(k / math.sqrt(2.0)) for k in ks}
     signed = {k: empirical[k] - nominal[k] for k in ks}
     max_dev = max(abs(d) for d in signed.values())
-    direction = (
-        "overconfident (intervals too narrow)"
-        if signed[1.0] < 0
-        else "underconfident (intervals too wide)"
-    )
+    direction = "intervals too narrow" if signed[1.0] < 0 else "intervals too wide"
 
     warn_tol = float(cfg.get("warn_tol", 0.07))
     fail_tol = float(cfg.get("fail_tol", 0.15))
@@ -128,13 +119,13 @@ def coverage(**context: Any) -> CheckResult:
 
     if max_dev > fail_tol:
         status = Status.FAIL
-        summary = f"stated uncertainty is miscalibrated (max gap {max_dev:.2f}); {direction}"
+        summary = f"stated uncertainty is miscalibrated: coverage gap {max_dev:.2f}, {direction}"
     elif max_dev > warn_tol:
         status = Status.WARN
-        summary = f"stated uncertainty is loosely calibrated (max gap {max_dev:.2f}); {direction}"
+        summary = f"coverage gap {max_dev:.2f} above the warn tolerance, {direction}"
     else:
         status = Status.PASS
-        summary = f"stated uncertainty is well calibrated (max gap {max_dev:.2f})"
+        summary = f"stated uncertainty is well calibrated (coverage gap {max_dev:.2f})"
 
     return CheckResult(
         name=name, status=status, summary=summary, metrics=metrics, figures=figures

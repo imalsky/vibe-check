@@ -1,11 +1,4 @@
-"""Constraint checks: known physics the surrogate must not violate.
-
-Classical solvers respect physical laws by construction; surrogates do not.
-These checks test user-declared constraints on the model outputs: conservation
-(mass / energy), positivity, monotonicity, symmetry, and hard bounds.
-Constraints are supplied through ``metadata`` so the package stays domain
-agnostic.
-"""
+"""Constraint check: user-declared physical constraints on the outputs."""
 
 from __future__ import annotations
 
@@ -34,9 +27,8 @@ def physical(**context: Any) -> CheckResult:
     Every type accepts an absolute ``tol`` (default 1e-6), an optional
     ``channels`` list (with ``channel_axis``, default last) to restrict which
     outputs it applies to, and a ``name`` for the report. Per-constraint
-    violation fractions are reported under
-    ``constraint_<name>_violation_fraction`` so user labels cannot collide with
-    the aggregate ``max_violation_fraction`` key. The verdict is on the worst
+    violation fractions are reported as
+    ``constraint_<name>_violation_fraction``. The verdict is on the worst
     per-constraint violation fraction: above ``fail_frac`` (default 0.01,
     under ``metadata['constraints_config']``) -> FAIL, any smaller violation ->
     WARN, none -> PASS. Needs ``predict``, ``X_test``, and at least one

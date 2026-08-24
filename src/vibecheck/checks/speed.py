@@ -1,9 +1,4 @@
-"""Speed checks: is inference fast enough for its intended use.
-
-The entire point of a surrogate is speed. This check measures inference
-throughput and latency (with warmup) and compares them against a user-supplied
-budget, so "fast enough" is stated rather than assumed.
-"""
+"""Speed check: inference throughput and latency against a budget."""
 
 from __future__ import annotations
 
@@ -27,13 +22,9 @@ def inference(**context: Any) -> CheckResult:
     - ``max_latency_s``: allowed seconds per sample (FAIL if slower);
     - ``warmup`` (default 1) and ``repeats`` (default 3) control the timing.
 
-    Budget thresholds that were provided are echoed in the metrics.
-
-    With no budget set the check cannot say whether the model is fast enough, so
-    it SKIPs, carrying the measured numbers in ``metrics`` for the report rather
-    than passing silently. Needs ``predict`` and a non-empty ``X_test``.
-
-    Timing is machine-dependent; treat a single run as indicative, not exact.
+    With no budget set the check SKIPs and still reports the measured numbers in
+    ``metrics``. Needs ``predict`` and a non-empty ``X_test``. Timing depends on
+    the machine.
     """
     name = "speed.inference"
     metadata = context.get("metadata") or {}

@@ -1,13 +1,4 @@
-"""Leakage checks: normalization hygiene and train/test overlap.
-
-Data leakage is the single most common way a scientific ML result is silently
-inflated (Kapoor & Narayanan 2023). Two concrete failures to detect:
-
-- ``normalization``: the scaler / per-channel statistics were fit on the test
-  set or on the full dataset instead of on training data only.
-- ``split_overlap``: identical or near-identical rows appear in more than one
-  split, so the test set is not actually held out.
-"""
+"""Leakage checks: normalization statistics and train/test overlap."""
 
 from __future__ import annotations
 
@@ -22,26 +13,22 @@ from ..core import CheckResult, Status
 def normalization(**context: Any) -> CheckResult:
     """Detect normalization statistics that were not fit on train-only data.
 
-    The user passes the per-feature statistics they actually applied via
+    The user passes the per-feature statistics they applied via
     ``metadata['normalization'] = {'mean': ..., 'std': ...}``. The check
     recomputes the train-only statistics and the full-data statistics (train
-    plus any validation/test split) and asks which the provided statistics
+    plus any validation/test split) and reports which the provided statistics
     match:
 
-    - match the train-only statistics -> PASS (correct hygiene);
-    - match the full-data statistics instead -> FAIL (the scaler saw held-out
-      data, the classic normalization-leakage bug);
-    - match neither -> WARN (statistics of unknown provenance).
+    - match the train-only statistics -> PASS;
+    - match the full-data statistics instead -> FAIL (the scaler saw held-out data);
+    - match neither -> WARN.
 
     Assumes the provided statistics are per-feature and aligned with the input
     columns. SKIPs when the statistics or the training split are missing, or
-    when there is no held-out split to compare against (leakage cannot be
-    assessed from training data alone). The mean discrepancy is scaled by the
-    reference standard deviation (so centered, near-zero-mean features do not
-    inflate the distance) and the std discrepancy is relative to the reference
-    std. The match tolerance is tunable via
-    ``metadata['normalization']['rtol']`` (default ``1e-3``): the distance
-    under which provided statistics count as a match.
+    when there is no held-out split to compare against. The mean gap is scaled
+    by the reference standard deviation and the std gap is relative to the
+    reference std; the provided statistics count as a match when the combined
+    distance is under ``metadata['normalization']['rtol']`` (default ``1e-3``).
     """
     name = "leakage.normalization"
     metadata = context.get("metadata") or {}
@@ -80,9 +67,6 @@ def normalization(**context: Any) -> CheckResult:
         return float(np.mean(np.abs(a - b) / (np.abs(b) + 1e-12)))
 
     def mean_dist(a: np.ndarray, ref_mean: np.ndarray, ref_std: np.ndarray) -> float:
-        # The mean gap is scaled by the reference std, not the reference mean:
-        # centered features have a near-zero mean, and dividing by it would
-        # blow up the distance for perfectly correct statistics.
         return float(np.mean(np.abs(a - ref_mean) / (ref_std + 1e-12)))
 
     train_mean, train_std = x_train.mean(axis=0), x_train.std(axis=0)
@@ -116,10 +100,9 @@ def normalization(**context: Any) -> CheckResult:
             ),
             metrics=metrics,
             details=(
-                "The per-feature mean/std you applied are consistent with "
-                "statistics computed over train plus held-out data, not the "
-                "training split alone. Refit the scaler on X_train only and "
-                "apply it to the other splits."
+                "The provided mean/std match statistics computed over train plus "
+                "held-out data, not the training split alone. Refit the scaler on "
+                "X_train only."
             ),
         )
     return CheckResult(
@@ -127,10 +110,7 @@ def normalization(**context: Any) -> CheckResult:
         status=Status.WARN,
         summary="normalization statistics match neither train-only nor full-data statistics",
         metrics=metrics,
-        details=(
-            "The provided statistics could not be traced to the training split "
-            "or to the full dataset. Confirm how the scaler was fit."
-        ),
+        details="The provided statistics match neither the training split nor the full dataset.",
     )
 
 
@@ -145,9 +125,8 @@ def split_overlap(**context: Any) -> CheckResult:
     A distance of zero is an exact duplicate; a small non-zero distance is a
     near-duplicate. The verdict:
 
-    - any exact duplicate across splits -> FAIL (the held-out set is not truly
-      held out);
-    - only near-duplicates -> WARN (leakage-like, worth a look);
+    - any exact duplicate across splits -> FAIL;
+    - only near-duplicates -> WARN;
     - neither -> PASS.
 
     Needs at least two of ``X_train`` / ``X_val`` / ``X_test``; SKIPs otherwise.
@@ -205,7 +184,7 @@ def split_overlap(**context: Any) -> CheckResult:
             )
             total_exact += n_exact
             total_near += n_near
-            if min_d == min_d:  # not NaN
+            if not np.isnan(min_d):
                 overall_min = min(overall_min, min_d)
             detail_lines.append(
                 f"- {a_key} vs {b_key}: {n_exact} exact, {n_near} near-duplicate rows"
@@ -227,10 +206,7 @@ def split_overlap(**context: Any) -> CheckResult:
         return CheckResult(
             name=name,
             status=Status.FAIL,
-            summary=(
-                f"{total_exact} row(s) appear in more than one split: "
-                "the held-out set is not truly held out"
-            ),
+            summary=f"{total_exact} row(s) appear in more than one split",
             metrics=metrics,
             details=details,
         )
@@ -269,8 +245,8 @@ def _cross_overlap(a: np.ndarray, b: np.ndarray, atol: float) -> tuple[int, int,
     n_feat = a.shape[1]
     if na == 0 or nb == 0:
         return 0, 0, float("nan")
-    budget = 5_000_000
-    chunk = max(1, budget // max(1, nb * n_feat))
+    budget = 5_000_000  # elements per distance block, to bound memory
+    chunk = max(1, budget // (nb * n_feat))
     min_d = np.empty(na)
     for start in range(0, na, chunk):
         block = a[start : start + chunk]
