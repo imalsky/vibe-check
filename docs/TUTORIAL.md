@@ -1,58 +1,39 @@
 # Tutorial: from a trained surrogate to a report
 
-This walks through validating a surrogate with `vibe-check`, end to end. It
-assumes you already have a trained model. The package does not train anything;
-it checks what you bring.
+vibe-check does not train anything. You bring a trained model and the data it
+was trained and tested on. The package checks them and writes a report.
 
 ## Install
 
-From a clone of the repository root:
+From a clone of the repository:
 
 ```
 pip install -e ".[viz]"
 ```
 
-The core depends only on numpy. The `viz` extra adds matplotlib for figures.
-Framework-specific code (torch, onnx) is only imported when a check actually
-needs it.
+The core needs only numpy. The `viz` extra adds matplotlib for figures.
+Framework code (torch, onnx) is imported only inside the check that uses it.
 
-## The one thing vibe-check needs
+## What you pass in
 
-Whatever your model is, reduce it to a `predict` function. It maps a batch of
-inputs to a batch of outputs:
+A `predict` function that maps a batch of inputs to a batch of outputs, numpy
+in and numpy out:
 
 ```
-predict(X) -> y_hat        # numpy in, numpy out, batched
+predict(X) -> y_hat
 ```
 
-Then hand it your data splits. Everything else is optional and only unlocks
-more checks.
+and the data splits: `X_train`, `y_train`, `X_test`, `y_test`, and optionally
+`X_val`, `y_val`. Everything else goes in an optional `metadata` dict and
+turns on more checks.
 
-## Quickstart
+## First run
 
-This is a complete, runnable script. The "surrogate" here is a linear
-least-squares fit, so it needs nothing beyond numpy. The workflow is the same
-for a neural network: wrap it in `predict` and pass your splits.
+`examples/quickstart.py` is a complete run on a linear least-squares
+surrogate. The README shows the script and its output. The call that does the
+work:
 
 ```python
-import numpy as np
-import vibecheck as vc
-
-rng = np.random.default_rng(0)
-w_true = rng.normal(size=(4, 2))
-
-def sample(n):
-    x = rng.normal(size=(n, 4))
-    y = x @ w_true + rng.normal(0.0, 0.1, size=(n, 2))
-    return x, y
-
-x_train, y_train = sample(400)
-x_test, y_test = sample(200)
-w_fit, *_ = np.linalg.lstsq(x_train, y_train, rcond=None)
-
-def predict(x):
-    return np.asarray(x) @ w_fit
-
 report = vc.check(
     predict,
     X_train=x_train, y_train=y_train,
@@ -67,41 +48,28 @@ report.to_markdown("report.md")
 report.to_html("report.html")
 ```
 
-Running it prints (the speed number will vary by machine):
+`normalization` gives the leakage check the scaler statistics you applied, so
+it can tell whether they came from the training split alone. `speed` states a
+throughput budget, so "fast enough" has a number to compare against. Without
+these two keys the corresponding checks report SKIP.
 
-```
-vibe-check: PASS
-  leakage.normalization: PASS - normalization statistics match the train-only statistics
-  leakage.split_overlap: PASS - no duplicate or near-duplicate rows detected across splits
-  distribution.coverage: PASS - 1.0% of test points outside the training domain (within tolerance)
-  distribution.drift: PASS - train and held-out marginals are close (max KS 0.11)
-  error.pointwise: PASS - RMSE 0.09773, skill 0.93
-  error.field: SKIP - skipped: output is not a spatial field (field size 2)
-  calibration.coverage: SKIP - skipped: no predicted uncertainty (return (mean, std) or set metadata['predicted_std'])
-  constraints.physical: SKIP - skipped: need predict, X_test, and metadata['constraints']
-  export.roundtrip: SKIP - skipped: need predict, X_test, and metadata['exported_predict']
-  speed.inference: PASS - within budget: 96014470 samples/s, 1.04e-08s/sample
-```
-
-Every registered check ran. Some passed. The checks that had nothing to work
-with returned `SKIP`: a first-class outcome, never a silent pass. Each SKIP
-line says what to provide to turn that check on. `report.html` is the same
-report as a single self-contained page. Set `metadata["make_figures"] = True`
-(with the `viz` extra installed) to embed diagnostic figures in it.
+`print(report)` lists one line per check. `to_markdown` writes the same
+listing with every metric. `to_html` writes a single self-contained page and,
+with `metadata["make_figures"] = True` and the `viz` extra installed, embeds
+the figures.
 
 ## Reading the report
 
 Each check returns a `CheckResult` with a `status`, a one-line `summary`, and
-machine-readable `metrics`. The five statuses:
+a `metrics` dict. The statuses:
 
-- `PASS` - the check ran and the surrogate met it.
-- `WARN` - worth a look, not necessarily wrong.
-- `FAIL` - a real problem the check is confident about.
-- `SKIP` - the check could not run (its inputs were not provided). Not a pass.
-- `ERROR` - the check itself raised; treated as distinct from FAIL.
+- `PASS`: the check ran and the model met it.
+- `WARN`: worth a look, not necessarily wrong.
+- `FAIL`: a problem the check is confident about.
+- `SKIP`: the check did not have the inputs it needs. Not a pass.
+- `ERROR`: the check itself raised.
 
-`report.summary()` returns the worst status across all checks. Use it to gate
-CI:
+`report.summary()` returns the worst status across all checks. It can gate CI:
 
 ```python
 if report.summary() is vc.Status.FAIL:
@@ -110,47 +78,40 @@ if report.summary() is vc.Status.FAIL:
 
 ## Turning on more checks
 
-Some checks need more than the raw arrays. They read extra settings from the
-optional `metadata` dict. A check that does not find what it needs returns
-`SKIP`. So you turn on a check simply by providing its inputs:
+A check that does not find its inputs in `metadata` returns SKIP, so you turn
+a check on by providing what it needs:
 
 ```python
 metadata = {
-    # leakage.normalization: the scaler stats you actually applied.
+    # leakage.normalization: the scaler statistics you applied
     "normalization": {"mean": x_train.mean(0), "std": x_train.std(0)},
-
-    # calibration.coverage: a predictive std (or return (mean, std) from predict).
+    # calibration.coverage: a predictive std per sample (or return (mean, std) from predict)
     "predicted_std": per_sample_std,
-
-    # constraints.physical: declare what the outputs must obey.
+    # constraints.physical: what the outputs must obey
     "constraints": [
         {"type": "positivity"},
         {"type": "sum", "value": 1.0, "axis": -1, "tol": 1e-3},
     ],
-
-    # export.roundtrip: a second callable for the exported model.
+    # export.roundtrip: a second callable for the exported model
     "exported_predict": onnx_session_wrapped_as_a_callable,
-
-    # speed.inference: state the budget so "fast enough" is measured.
+    # speed.inference: the throughput budget
     "speed": {"min_throughput": 1e4},
-
-    # attach matplotlib figures (off by default so checks stay cheap).
+    # attach matplotlib figures (off by default)
     "make_figures": True,
 }
 ```
 
-The full set of metadata keys, per check, is tabulated in
+The full list of keys, per check, is the metadata table in
 [`VALIDATION_CONTRACT.md`](VALIDATION_CONTRACT.md).
 
-## Tuning and turning off checks
+## Thresholds
 
-Each check reads its thresholds from `metadata`. You can loosen or tighten a
-check without changing code, for example `metadata["drift"] = {"warn_ks": 0.15,
-"fail_ks": 0.3}`. To skip a check entirely, just do not provide its inputs. It
-returns `SKIP` and stays out of the way.
+Each check reads its thresholds from `metadata`, for example
+`metadata["drift"] = {"warn_ks": 0.15, "fail_ks": 0.3}`. To leave a check
+out, do not provide its inputs; it reports SKIP.
 
 ## Next steps
 
-The [`examples/`](../examples) directory has three worked surrogates
+The [`examples/`](../examples) directory has three trained surrogates
 (Robertson kinetics, the Lorenz system, and an FNO on Burgers), each with a
 committed report. Use them as templates for your own model.
