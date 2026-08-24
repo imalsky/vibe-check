@@ -1,15 +1,9 @@
 """Robertson stiff chemical kinetics: a local state-to-state emulator.
 
-Generates trajectories of the Robertson three-species system, trains a small
-MLP to map a state (plus log step size) to the next state, then runs vibe-check
-on the trained surrogate and writes a report next to this file.
-
-The surrogate is intentionally modest: the point is to exercise the reliability
-checks (normalization hygiene, coverage, error, physical constraints, export
-round-trip, speed), not to build a state-of-the-art integrator.
-
-Run from a clean checkout (after ``pip install -e ".[viz]"`` and the example
-requirements):
+Integrates the three-species Robertson system, trains an MLP to map a state
+plus log step size to the next state, and runs vibe-check on it. Exercises the
+normalization, constraint (positivity, mass conservation), export, and speed
+checks. Writes report.md and report.html next to this file.
 
     python examples/robertson/run.py
 """
@@ -28,13 +22,11 @@ import vibecheck as vc
 
 HERE = pathlib.Path(__file__).resolve().parent
 
-# Report figures follow the shared example style; remove these two lines to
-# use your own matplotlib defaults.
+# Figure style for the report; remove these two lines to use your own defaults.
 matplotlib.use("Agg")
 matplotlib.style.use(HERE.parent / "science.mplstyle")
 SEED = 0
 
-# Robertson rate constants.
 K1, K2, K3 = 0.04, 3.0e7, 1.0e4
 
 
@@ -68,11 +60,7 @@ def _trajectory_pairs(comps, t_eval, log_dt):
 def make_dataset():
     """State-to-state pairs: input [y1, y2, y3, log10(dt)] -> next [y1, y2, y3].
 
-    Many trajectories are seeded from initial compositions spread across the
-    same range, then split by whole trajectory. Splitting by trajectory is the
-    correct way to hold out sequential data (two states from one trajectory
-    never straddle the boundary), and because every split spans the same range
-    of initial states, the train and held-out marginals stay comparable.
+    Trajectories are split by whole trajectory, so no pair straddles a split.
     """
     rng = np.random.default_rng(SEED)
     t_eval = np.logspace(-5, 5, 160)
@@ -95,7 +83,7 @@ def make_dataset():
 def main():
     (x_train, y_train), (x_val, y_val), (x_test, y_test) = make_dataset()
 
-    # Standardize using TRAIN statistics only (correct normalization hygiene).
+    # Standardize with training statistics only.
     x_mu, x_sd = x_train.mean(axis=0), x_train.std(axis=0)
     y_mu, y_sd = y_train.mean(axis=0), y_train.std(axis=0)
     x_sd = np.where(x_sd < 1e-12, 1.0, x_sd)
@@ -112,9 +100,7 @@ def main():
         return model.predict(scaled) * y_sd + y_mu
 
     def exported_predict(x_raw):
-        # Simulate an export round-trip by rounding the standardized inputs
-        # through float32 (as an ONNX pipeline would); the model itself still
-        # runs in float64, so the diff is small but non-zero.
+        # A float32 round-trip on the inputs stands in for an exported model.
         scaled = ((np.asarray(x_raw, dtype=np.float32) - x_mu.astype(np.float32))
                   / x_sd.astype(np.float32))
         return model.predict(scaled.astype(float)) * y_sd + y_mu

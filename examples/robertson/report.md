@@ -8,10 +8,10 @@ Overall: **WARN**
 | distribution.drift | WARN | moderate marginal drift (max KS 0.19) vs X_test |
 | leakage.normalization | PASS | normalization statistics match the train-only statistics |
 | distribution.coverage | PASS | 0.0% of test points outside the training domain (within tolerance) |
-| error.pointwise | PASS | RMSE 0.001451, skill 0.99 |
+| error.pointwise | PASS | RMSE 0.001481, skill 0.99 |
 | constraints.physical | PASS | all declared physical constraints satisfied |
 | export.roundtrip | PASS | exported model matches in-memory model (max abs diff 6.41e-08) |
-| speed.inference | PASS | within budget: 1782761 samples/s, 5.61e-07s/sample |
+| speed.inference | PASS | within budget: 1709040 samples/s, 5.85e-07s/sample |
 | error.field | SKIP | skipped: output is not a spatial field (field size 3) |
 | calibration.coverage | SKIP | skipped: no predicted uncertainty (return (mean, std) or set metadata['predicted_std']) |
 
@@ -62,19 +62,19 @@ moderate marginal drift (max KS 0.19) vs X_test
 (2 figures attached; see the HTML report)
 
 ## error.pointwise - PASS
-RMSE 0.001451, skill 0.99
+RMSE 0.001481, skill 0.99
 
-- `rmse`: 0.001451
-- `mae`: 0.0008752
-- `max_abs_error`: 0.006132
+- `rmse`: 0.001481
+- `mae`: 0.0008974
+- `max_abs_error`: 0.006323
 - `r2`: 1
-- `skill_vs_mean_baseline`: 0.9933
+- `skill_vs_mean_baseline`: 0.9932
 - `warn_skill`: 0.5
 
 Per-channel RMSE:
-- channel 0: 0.001763
-- channel 1: 8.209e-08
-- channel 2: 0.001791
+- channel 0: 0.001791
+- channel 1: 8.041e-08
+- channel 2: 0.001837
 
 (2 figures attached; see the HTML report)
 
@@ -91,23 +91,23 @@ all declared physical constraints satisfied
 - `constraint_mass_conservation_violation_fraction`: 0
 - `max_violation_fraction`: 0
 
-- species_nonneg: 0/2862 violations (fraction 0, max magnitude 9.76e-08)
-- mass_conservation: 0/954 violations (fraction 0, max magnitude 0.0023)
+- species_nonneg: 0/2862 violations (fraction 0, max magnitude 1.23e-07)
+- mass_conservation: 0/954 violations (fraction 0, max magnitude 0.00142)
 
 ## export.roundtrip - PASS
 exported model matches in-memory model (max abs diff 6.41e-08)
 
-- `max_abs_difference`: 6.405e-08
-- `max_rel_difference`: 2.23e-06
+- `max_abs_difference`: 6.413e-08
+- `max_rel_difference`: 2.114e-06
 - `fraction_mismatched`: 0
 - `atol`: 0.0001
 - `rtol`: 0.001
 
 ## speed.inference - PASS
-within budget: 1782761 samples/s, 5.61e-07s/sample
+within budget: 1709040 samples/s, 5.85e-07s/sample
 
-- `median_batch_seconds`: 0.0005351
-- `throughput_samples_per_s`: 1.783e+06
-- `latency_per_sample_s`: 5.609e-07
+- `median_batch_seconds`: 0.0005582
+- `throughput_samples_per_s`: 1.709e+06
+- `latency_per_sample_s`: 5.851e-07
 - `n_samples`: 954
 - `min_throughput`: 10000

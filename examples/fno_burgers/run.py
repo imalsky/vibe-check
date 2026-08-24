@@ -1,11 +1,10 @@
-"""Fourier Neural Operator on 1-D Burgers: a spatial-field emulator.
+"""Fourier neural operator on 1-D Burgers: a spatial-field emulator.
 
-Generates a Burgers dataset (initial condition -> solution at a fixed time) with
-a pseudo-spectral solver, trains a small FNO to learn that operator, and runs
-vibe-check on it. Because the output is a spatial field this example exercises
-the field-level error maps (error.field) in addition to the other checks.
-
-Run (needs torch; see requirements.txt):
+Generates a Burgers dataset (initial condition -> solution at a fixed time)
+with a pseudo-spectral solver, trains a small FNO on it, and runs vibe-check.
+The output is a spatial field, so this example exercises error.field and a
+TorchScript export round-trip. Writes report.md and report.html next to this
+file. Needs torch (see requirements.txt).
 
     python examples/fno_burgers/run.py
 """
@@ -26,27 +25,27 @@ import vibecheck as vc
 
 HERE = pathlib.Path(__file__).resolve().parent
 
-# Report figures follow the shared example style; remove these two lines to
-# use your own matplotlib defaults.
+# Figure style for the report; remove these two lines to use your own defaults.
 matplotlib.use("Agg")
 matplotlib.style.use(HERE.parent / "science.mplstyle")
 SEED = 0
 GRID = 64
+NU = 0.02  # viscosity
+T_FINAL = 0.5
+DT = 1e-3
 
 
-def make_burgers(n_samples, s=GRID, nu=0.02, t_final=0.5, dt=1e-3, seed=SEED):
-    """Solve viscous Burgers on a periodic domain from smooth random ICs.
+def make_burgers(n_samples):
+    """Solve viscous Burgers on a periodic domain from smooth random initial conditions.
 
-    Returns ``(u0, uT)``: the initial condition and the solution at ``t_final``,
-    each sampled on ``s`` grid points. Pseudo-spectral in space, RK4 in time,
-    vectorized over all samples at once.
+    Returns ``(u0, uT)`` on GRID points: pseudo-spectral in space, RK4 in time.
     """
-    rng = np.random.default_rng(seed)
-    freqs = np.fft.fftfreq(s, d=1.0 / s)
+    rng = np.random.default_rng(SEED)
+    freqs = np.fft.fftfreq(GRID, d=1.0 / GRID)
     k = 2.0 * np.pi * freqs
 
     amplitude = (np.abs(freqs) + 1.0) ** (-2.0)
-    coeffs = (rng.normal(size=(n_samples, s)) + 1j * rng.normal(size=(n_samples, s)))
+    coeffs = rng.normal(size=(n_samples, GRID)) + 1j * rng.normal(size=(n_samples, GRID))
     coeffs = coeffs * amplitude
     coeffs[:, 0] = 0.0
     u0 = np.fft.ifft(coeffs, axis=1).real
@@ -56,15 +55,15 @@ def make_burgers(n_samples, s=GRID, nu=0.02, t_final=0.5, dt=1e-3, seed=SEED):
         u_hat = np.fft.fft(u, axis=1)
         u_x = np.fft.ifft(1j * k * u_hat, axis=1).real
         u_xx = np.fft.ifft(-(k**2) * u_hat, axis=1).real
-        return -u * u_x + nu * u_xx
+        return -u * u_x + NU * u_xx
 
     u = u0.copy()
-    for _ in range(int(round(t_final / dt))):
+    for _ in range(int(round(T_FINAL / DT))):
         k1 = rhs(u)
-        k2 = rhs(u + 0.5 * dt * k1)
-        k3 = rhs(u + 0.5 * dt * k2)
-        k4 = rhs(u + dt * k3)
-        u = u + dt / 6.0 * (k1 + 2 * k2 + 2 * k3 + k4)
+        k2 = rhs(u + 0.5 * DT * k1)
+        k3 = rhs(u + 0.5 * DT * k2)
+        k4 = rhs(u + DT * k3)
+        u = u + DT / 6.0 * (k1 + 2 * k2 + 2 * k3 + k4)
     return u0, u
 
 
@@ -136,7 +135,7 @@ def main():
     y_sd = np.where(y_sd < 1e-12, 1.0, y_sd)
 
     xgrid = torch.tensor(np.linspace(0.0, 1.0, GRID, endpoint=False), dtype=torch.float32)
-    model = FNO1d(modes=16, width=32, layers=4)
+    model = FNO1d()
 
     x_tr = torch.tensor((x_train - x_mu) / x_sd, dtype=torch.float32)
     y_tr = torch.tensor((y_train - y_mu) / y_sd, dtype=torch.float32)
@@ -161,9 +160,9 @@ def main():
             out = model(_features(torch.tensor(u_std, dtype=torch.float32), xgrid))
         return out.numpy() * y_sd + y_mu
 
-    # A realistic export round-trip: TorchScript trace vs eager, both float32.
+    # Export round-trip: TorchScript trace vs the eager model.
     with torch.no_grad(), warnings.catch_warnings():
-        warnings.simplefilter("ignore")  # benign fixed-shape tracer warnings
+        warnings.simplefilter("ignore", torch.jit.TracerWarning)
         traced = torch.jit.trace(model, _features(x_tr[:4], xgrid))
 
     def exported_predict(x_raw):
@@ -177,8 +176,7 @@ def main():
 
     metadata = {
         "normalization": {"mean": x_mu, "std": x_sd},
-        # Field inputs extrapolate slightly per grid point; allow a 10% margin
-        # on the training envelope before counting a point out of domain.
+        # Allow a 10% margin on the training envelope per grid point.
         "coverage": {"margin": 0.1},
         "predicted_std": predicted_std,
         "exported_predict": exported_predict,

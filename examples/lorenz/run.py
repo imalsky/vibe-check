@@ -1,15 +1,10 @@
 """Lorenz system: an ordered-output trajectory emulator.
 
-Trains a small MLP to map a Lorenz state to the next few states on a fixed time
-grid (a short ordered trajectory), then runs vibe-check on it. A per-channel
-predictive standard deviation is estimated from validation residuals, so this
-example also exercises the calibration check. Writes a report next to this file.
-
-The trajectory is produced by a fixed-step RK4 integrator rather than an
-adaptive one, so the whole example is reproducible run to run and machine to
-machine. See ``integrate`` for why that matters for a chaotic system.
-
-Run:
+Integrates one long Lorenz trajectory with fixed-step RK4 (fixed steps so the
+trajectory is identical across machines), trains an MLP to predict the next
+HORIZON states, and runs vibe-check on it. A per-channel predictive standard
+deviation from validation residuals exercises the calibration check. Writes
+report.md and report.html next to this file.
 
     python examples/lorenz/run.py
 """
@@ -27,8 +22,7 @@ import vibecheck as vc
 
 HERE = pathlib.Path(__file__).resolve().parent
 
-# Report figures follow the shared example style; remove these two lines to
-# use your own matplotlib defaults.
+# Figure style for the report; remove these two lines to use your own defaults.
 matplotlib.use("Agg")
 matplotlib.style.use(HERE.parent / "science.mplstyle")
 SEED = 0
@@ -36,7 +30,7 @@ SEED = 0
 SIGMA, RHO, BETA = 10.0, 28.0, 8.0 / 3.0
 DT = 0.02
 HORIZON = 6  # number of future states the surrogate predicts
-SUBSTEPS = 4  # integrator sub-steps per output step (internal step DT / SUBSTEPS)
+SUBSTEPS = 4  # RK4 sub-steps per output step
 
 
 def rhs(s):
@@ -44,23 +38,14 @@ def rhs(s):
     return np.array([SIGMA * (y - x), x * (RHO - z) - y, x * y - BETA * z])
 
 
-def integrate(s0, n_steps, dt=DT, substeps=SUBSTEPS):
-    """Classical RK4 on a fixed uniform grid. Returns ``n_steps`` states.
-
-    Deliberately not an adaptive solver. Lorenz is chaotic, and over the 170
-    time units this example covers, any difference in the sequence of steps
-    grows to the size of the attractor itself. An adaptive solver chooses its
-    steps from error estimates that shift between library versions and
-    platforms, so the trajectory, and every number derived from it, would
-    differ from machine to machine. Fixed steps keep the arithmetic identical
-    everywhere, which is what makes the report this script writes reproducible.
-    """
-    h = dt / substeps
+def integrate(s0, n_steps):
+    """Fixed-step RK4 on a uniform grid. Returns ``n_steps`` states."""
+    h = DT / SUBSTEPS
     out = np.empty((n_steps, 3))
     s = np.asarray(s0, dtype=float)
     out[0] = s
     for i in range(1, n_steps):
-        for _ in range(substeps):
+        for _ in range(SUBSTEPS):
             k1 = rhs(s)
             k2 = rhs(s + (0.5 * h) * k1)
             k3 = rhs(s + (0.5 * h) * k2)
@@ -73,9 +58,8 @@ def integrate(s0, n_steps, dt=DT, substeps=SUBSTEPS):
 def make_windows():
     """input = state s(t); output = the next HORIZON states, flattened.
 
-    One long trajectory is cut into contiguous train / val / test blocks with a
-    gap of HORIZON between them, so no prediction window straddles a split
-    boundary (the correct hold-out for a single sequence).
+    The trajectory is cut into contiguous train / val / test blocks with a gap
+    of HORIZON between them, so no window straddles a split boundary.
     """
     n_steps = 8500
     states = integrate([1.0, 1.0, 1.0], n_steps)[500:]  # drop transient onto attractor
@@ -116,15 +100,12 @@ def main():
         return model.predict(scaled) * y_sd + y_mu
 
     def exported_predict(x_raw):
-        # Simulate an export round-trip by rounding the standardized inputs
-        # through float32 (as an ONNX pipeline would); the model itself still
-        # runs in float64, so the diff is small but non-zero.
+        # A float32 round-trip on the inputs stands in for an exported model.
         scaled = ((np.asarray(x_raw, dtype=np.float32) - x_mu.astype(np.float32))
                   / x_sd.astype(np.float32))
         return model.predict(scaled.astype(float)) * y_sd + y_mu
 
-    # Per-output predictive std from validation residuals (a simple, honest
-    # uncertainty estimate), broadcast across the test set for calibration.
+    # Per-channel predictive std from validation residuals, broadcast over the test set.
     resid_val = predict(x_val) - y_val
     sigma_channel = resid_val.std(axis=0)
     predicted_std = np.broadcast_to(sigma_channel, y_test.shape).copy()

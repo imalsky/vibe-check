@@ -4,7 +4,7 @@ Overall: **WARN**
 
 | check | status | summary |
 | --- | --- | --- |
-| calibration.coverage | WARN | stated uncertainty is loosely calibrated (max gap 0.09); underconfident (intervals too wide) |
+| calibration.coverage | WARN | coverage gap 0.09 above the warn tolerance, intervals too wide |
 | leakage.normalization | PASS | normalization statistics match the train-only statistics |
 | leakage.split_overlap | PASS | no duplicate or near-duplicate rows detected across splits |
 | distribution.coverage | PASS | 0.0% of test points outside the training domain (within tolerance) |
@@ -12,7 +12,7 @@ Overall: **WARN**
 | error.pointwise | PASS | RMSE 0.001574, skill 0.99 |
 | error.field | PASS | mean field error 0.6%, skill 0.99 |
 | export.roundtrip | PASS | exported model matches in-memory model (max abs diff 0) |
-| speed.inference | PASS | within budget: 6992 samples/s, 0.000143s/sample |
+| speed.inference | PASS | within budget: 5851 samples/s, 0.000171s/sample |
 | constraints.physical | SKIP | skipped: need predict, X_test, and metadata['constraints'] |
 
 ## leakage.normalization - PASS
@@ -86,7 +86,7 @@ mean field error 0.6%, skill 0.99
 (1 figure attached; see the HTML report)
 
 ## calibration.coverage - WARN
-stated uncertainty is loosely calibrated (max gap 0.09); underconfident (intervals too wide)
+coverage gap 0.09 above the warn tolerance, intervals too wide
 
 - `empirical_coverage_1sigma`: 0.775
 - `empirical_coverage_2sigma`: 0.9382
@@ -113,10 +113,10 @@ exported model matches in-memory model (max abs diff 0)
 - `rtol`: 0.001
 
 ## speed.inference - PASS
-within budget: 6992 samples/s, 0.000143s/sample
+within budget: 5851 samples/s, 0.000171s/sample
 
-- `median_batch_seconds`: 0.02145
-- `throughput_samples_per_s`: 6992
-- `latency_per_sample_s`: 0.000143
+- `median_batch_seconds`: 0.02564
+- `throughput_samples_per_s`: 5851
+- `latency_per_sample_s`: 0.0001709
 - `n_samples`: 150
 - `min_throughput`: 100
