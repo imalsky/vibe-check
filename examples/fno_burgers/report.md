@@ -12,7 +12,7 @@ Overall: **WARN**
 | error.pointwise | PASS | RMSE 0.001574, skill 0.99 |
 | error.field | PASS | mean field error 0.6%, skill 0.99 |
 | export.roundtrip | PASS | exported model matches in-memory model (max abs diff 0) |
-| speed.inference | PASS | within budget: 5851 samples/s, 0.000171s/sample |
+| speed.inference | PASS | within budget: 5839 samples/s, 0.000171s/sample |
 | constraints.physical | SKIP | skipped: need predict, X_test, and metadata['constraints'] |
 
 ## leakage.normalization - PASS
@@ -113,10 +113,10 @@ exported model matches in-memory model (max abs diff 0)
 - `rtol`: 0.001
 
 ## speed.inference - PASS
-within budget: 5851 samples/s, 0.000171s/sample
+within budget: 5839 samples/s, 0.000171s/sample
 
-- `median_batch_seconds`: 0.02564
-- `throughput_samples_per_s`: 5851
-- `latency_per_sample_s`: 0.0001709
+- `median_batch_seconds`: 0.02569
+- `throughput_samples_per_s`: 5839
+- `latency_per_sample_s`: 0.0001713
 - `n_samples`: 150
 - `min_throughput`: 100

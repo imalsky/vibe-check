@@ -11,7 +11,7 @@ Overall: **WARN**
 | error.pointwise | PASS | RMSE 0.001481, skill 0.99 |
 | constraints.physical | PASS | all declared physical constraints satisfied |
 | export.roundtrip | PASS | exported model matches in-memory model (max abs diff 6.41e-08) |
-| speed.inference | PASS | within budget: 1709040 samples/s, 5.85e-07s/sample |
+| speed.inference | PASS | within budget: 1726959 samples/s, 5.79e-07s/sample |
 | error.field | SKIP | skipped: output is not a spatial field (field size 3) |
 | calibration.coverage | SKIP | skipped: no predicted uncertainty (return (mean, std) or set metadata['predicted_std']) |
 
@@ -104,10 +104,10 @@ exported model matches in-memory model (max abs diff 6.41e-08)
 - `rtol`: 0.001
 
 ## speed.inference - PASS
-within budget: 1709040 samples/s, 5.85e-07s/sample
+within budget: 1726959 samples/s, 5.79e-07s/sample
 
-- `median_batch_seconds`: 0.0005582
-- `throughput_samples_per_s`: 1.709e+06
-- `latency_per_sample_s`: 5.851e-07
+- `median_batch_seconds`: 0.0005524
+- `throughput_samples_per_s`: 1.727e+06
+- `latency_per_sample_s`: 5.791e-07
 - `n_samples`: 954
 - `min_throughput`: 10000

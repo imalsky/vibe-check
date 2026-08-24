@@ -68,27 +68,13 @@ report.to_markdown("report.md")
 report.to_html("report.html")
 ```
 
-Running it prints:
+The script prints one line per check and writes `report.md` and
+`report.html`. A check that did not get the inputs it needs reports SKIP and
+names them. The HTML report embeds figures such as this one, from the FNO
+Burgers example: the worst test sample, true and predicted, with its percent
+error.
 
-```
-vibe-check: PASS
-  leakage.normalization: PASS - normalization statistics match the train-only statistics
-  leakage.split_overlap: PASS - no duplicate or near-duplicate rows detected across splits
-  distribution.coverage: PASS - 1.0% of test points outside the training domain (within tolerance)
-  distribution.drift: PASS - train and held-out marginals are close (max KS 0.11)
-  error.pointwise: PASS - RMSE 0.09773, skill 0.93
-  error.field: SKIP - skipped: output is not a spatial field (field size 2)
-  calibration.coverage: SKIP - skipped: no predicted uncertainty (return (mean, std) or set metadata['predicted_std'])
-  constraints.physical: SKIP - skipped: need predict, X_test, and metadata['constraints']
-  export.roundtrip: SKIP - skipped: need predict, X_test, and metadata['exported_predict']
-  speed.inference: PASS - within budget: 85726821 samples/s, 1.17e-08s/sample
-```
-
-Each line is one check. PASS, WARN, and FAIL mean the check ran. SKIP means
-the check did not have the inputs it needs, and the line says what to pass to
-turn it on. The speed numbers depend on the machine. The script also writes
-`report.md` (every metric behind each line) and `report.html` (one
-self-contained page; set `metadata["make_figures"] = True` to embed figures).
+![True and predicted Burgers solution for the worst test sample, with the percent error](docs/figures/fno_burgers_error_field.png)
 
 ## What it checks
 

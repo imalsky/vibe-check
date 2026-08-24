@@ -6,7 +6,8 @@ savefig.dpi : 100
 savefig.bbox : tight
 
 font.size : 12
-font.sans-serif : Helvetica, DejaVu Sans, Arial, sans-serif
+font.family : serif
+font.serif : Palatino, DejaVu Serif, Times New Roman, serif
 
 axes.linewidth : 1.5
 axes.labelsize : large
@@ -17,7 +18,7 @@ axes.xmargin : 0
 axes.ymargin : 0.1
 axes.formatter.limits : -6, 6
 axes.formatter.use_mathtext : True
-mathtext.fontset : stixsans
+mathtext.fontset : stix
 axes.formatter.useoffset : False
 axes.prop_cycle : cycler('color', ['2753DB', 'DB5217', '5FDBA5', 'DB81C8', 'DBD078'])
 
