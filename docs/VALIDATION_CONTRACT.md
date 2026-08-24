@@ -1,21 +1,19 @@
 # Validation contract
 
-This document defines the shared interface that every `vibe-check` diagnostic
-follows. The core types below (`Status`, `CheckResult`, `Report`) are
-implemented, and their shape is stable as of 0.1.0. The set of checks, and
-their default thresholds, are still expected to change as the community gives
-feedback. Treat those as tunable, not frozen.
+This document defines the interface every vibe-check check follows. The core
+types (`Status`, `CheckResult`, `Report`) are implemented and their shape is
+stable as of 0.1.0. The set of checks and their default thresholds may change
+before 1.0 as feedback comes in.
 
 ## Design goals
 
-1. A user brings a trained surrogate and their data splits. They get back a
+1. A user brings a trained surrogate and their data splits and gets back a
    report that a non-author can read.
-2. Every check is independent, cheap by default, and honest about what it did
-   and did not test.
-3. No check should ever silently pass. "Not applicable" and "not run" are
-   first-class outcomes, distinct from "pass".
+2. Every check runs on its own, is inexpensive unless figures are requested,
+   and reports what it did and did not test.
+3. A check that cannot run reports `SKIP`, which is distinct from `PASS`.
 
-## The surrogate, as seen by vibe-check
+## What a check sees
 
 `vibe-check` does not depend on any ML framework. A surrogate is reduced to a
 callable:
@@ -56,7 +54,7 @@ surrogate it describes. `print(report)` gives a short, per-check listing.
 
 ## The core checks
 
-All ten are implemented, registered, and tested.
+The ten checks:
 
 | id                        | detects                                                        |
 |---------------------------|---------------------------------------------------------------|
@@ -71,14 +69,15 @@ All ten are implemented, registered, and tested.
 | `export.roundtrip`        | exported model output matches in-memory model                 |
 | `speed.inference`         | throughput / latency vs a user-set budget                     |
 
-Each check documents: what it assumes, what a WARN vs FAIL means, and how to
-turn it off or tune its thresholds.
+Each check's docstring states what it assumes, what WARN and FAIL mean, and
+which metadata keys tune it.
 
 ## Metadata conventions
 
 Some checks need more than the arrays. They read extra settings from a shared,
 optional `metadata` dict. Every key is optional. A check that does not find
-what it needs returns `SKIP`. The keys in use today:
+what it needs returns `SKIP`. Checks record the thresholds they used in
+`metrics`. The keys in use today:
 
 | key                          | used by                 | meaning                                                           |
 |------------------------------|-------------------------|-------------------------------------------------------------------|

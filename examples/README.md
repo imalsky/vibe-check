@@ -1,14 +1,12 @@
 # Examples
 
-Three small surrogates that cover the common shapes of scientific ML. They
-validate `vibe-check`, and they serve as report templates other groups can
-adapt. Each directory has a self-contained `run.py` that generates its data,
-trains a small surrogate, runs `vibe-check`, and writes `report.md` and
-`report.html` next to the script. The generated reports are checked in as
-templates. The raw data and trained weights are not; the scripts regenerate
-them from a fixed seed. Results are reproducible on a given machine, but exact
-bitwise results across different platforms are not guaranteed, and the timing
-numbers in the reports vary by machine.
+Three small surrogates, one per common shape of scientific ML model. Each
+directory has a self-contained `run.py` that generates its data, trains the
+surrogate, runs vibe-check, and writes `report.md` and `report.html` next to
+the script. The reports are committed. The data and trained weights are not;
+the scripts regenerate them from a fixed seed. Results are reproducible on a
+given machine. On other platforms the error metrics can differ in the last
+digits, and the timing numbers vary by machine.
 
 ## Running
 
@@ -24,39 +22,34 @@ python examples/robertson/run.py
 The same pattern applies to `examples/lorenz` and `examples/fno_burgers` (the
 FNO example needs PyTorch).
 
-Report figures use the shared matplotlib style in `examples/science.mplstyle`;
-each script applies it near the top, and removing those lines falls back to
-your own matplotlib defaults. The checks draw with cycle-relative colors, so
-they follow whatever style is active.
+Report figures use the matplotlib style in `examples/science.mplstyle`. Each
+script applies it near the top; remove those lines to use your own defaults.
 
-## robertson/ - local state-to-state emulator
+## robertson: local state-to-state emulator
 
-The Robertson stiff chemical-kinetics problem: a three-species ODE with widely
-separated timescales. An MLP maps a state (plus log step size) to the next
-state. The data is many trajectories, split by whole trajectory; this is the
-correct hold-out method for sequential data. This example highlights the
-normalization, mass-conservation, and positivity checks. Committed report:
-overall WARN (skill 0.99). It flags near-duplicate states across the
-trajectory splits, and mild drift.
+The Robertson stiff chemical-kinetics problem, a three-species ODE with widely
+separated timescales. An MLP maps a state plus log step size to the next
+state. The data is many trajectories, split by whole trajectory, which is the
+correct hold-out for sequential data. The example exercises the
+normalization, mass-conservation, and positivity checks. The export
+round-trip is simulated by passing the inputs through float32. Committed
+report: overall WARN (skill 0.99). It flags near-duplicate states across the
+trajectory splits and moderate drift (max KS 0.19, under the 0.2 fail line).
 
-## lorenz/ - ordered-output trajectory emulator
+## lorenz: ordered-output trajectory emulator
 
-The Lorenz system: an MLP predicts the next several states on a fixed time
-grid. A per-channel predictive standard deviation is estimated from validation
-residuals, so this example also exercises `calibration.coverage`. Committed
-report: overall WARN (skill 0.98). It flags the constant per-channel
-uncertainty as underconfident, a handful of near-duplicate rows across the
-gapped splits, and mild drift between trajectory segments.
+The Lorenz system. An MLP predicts the next several states on a fixed time
+grid. A per-channel predictive standard deviation is estimated from
+validation residuals, so this example also exercises `calibration.coverage`.
+The export round-trip is simulated as in Robertson. Committed report: overall
+WARN (skill 0.98). It flags the constant per-channel uncertainty as too wide
+and moderate drift between trajectory segments (max KS 0.12).
 
-## fno_burgers/ - spatial-field emulator
+## fno_burgers: spatial-field emulator
 
-A Fourier Neural Operator that learns the 1-D viscous Burgers solution
-operator (initial condition -> solution at a fixed time). The output is a
+A Fourier neural operator that learns the 1-D viscous Burgers solution
+operator (initial condition to solution at a fixed time). The output is a
 spatial field, so this example exercises the field-level error maps
-(`error.field`) and a real export round-trip (TorchScript trace vs. eager).
+(`error.field`) and a TorchScript export round-trip (traced vs eager model).
 Committed report: overall WARN (0.6% mean field error, skill 0.99, with a
-calibration caution).
-
-All three are small enough to run and document within the fellowship, but
-broad enough to show the validation setup on local, sequential, and
-spatial-field models.
+calibration warning).

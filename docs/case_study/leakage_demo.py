@@ -1,17 +1,8 @@
-"""Runnable demonstration for the normalization-leakage case study.
+"""Demo for the normalization-leakage case study.
 
-One feature is nearly constant in the training data but varies at test time (a
-common real bug). We fit the same surrogate twice, differing only in how the
-input scaler was estimated:
-
-- honest: scaler fit on the training split only (what you can do in deployment);
-- leaked: scaler fit on the full dataset, train plus test (leakage).
-
-The leaked pipeline reports a much lower test error, but that number cannot be
-reproduced in deployment, where only training statistics are available.
-vibe-check's leakage.normalization check flags the leaked scaler automatically.
-
-Run:
+The same surrogate is fit twice. The only difference is the input scaler: fit
+on the training split, or fit on train plus test. One input feature is nearly
+constant in training but varies at test time.
 
     python docs/case_study/leakage_demo.py
 """
@@ -27,8 +18,7 @@ SEED = 0
 
 
 def target(x):
-    # Depends on x1 and x2 only; x0 is irrelevant to the target but is the
-    # feature whose training variance is tiny.
+    # x0 does not enter the target; x1 and x2 do.
     return (np.tanh(1.5 * x[:, 1]) - np.tanh(1.5 * x[:, 2])).reshape(-1, 1)
 
 
@@ -47,7 +37,7 @@ def fit_and_predict(x_train, y_train, mean, std):
 
 def main():
     rng = np.random.default_rng(SEED)
-    # x0: nearly constant in train (std 0.03), but varies at test time.
+    # x0 has std 0.03 in training and std 1.0 at test time.
     x_train = np.column_stack([
         rng.normal(0.0, 0.03, 2000),
         rng.normal(0.0, 1.0, 2000),
@@ -67,19 +57,19 @@ def main():
     def rmse(predict):
         return float(np.sqrt(np.mean((predict(x_test) - y_test) ** 2)))
 
-    honest = fit_and_predict(x_train, y_train, train_mean, train_std)
-    leaked = fit_and_predict(x_train, y_train, full_mean, full_std)
-    honest_rmse, leaked_rmse = rmse(honest), rmse(leaked)
+    train_only = fit_and_predict(x_train, y_train, train_mean, train_std)
+    full_data = fit_and_predict(x_train, y_train, full_mean, full_std)
+    rmse_train_only, rmse_full_data = rmse(train_only), rmse(full_data)
 
     print(f"train per-feature std: {np.round(train_std, 3)}")
     print(f"full  per-feature std: {np.round(full_std, 3)}")
-    print(f"honest (train-only scaler) test RMSE: {honest_rmse:.4f}")
-    print(f"leaked (full-data scaler)  test RMSE: {leaked_rmse:.4f}")
-    print(f"leaked appears {honest_rmse / leaked_rmse:.1f}x more accurate")
+    print(f"train-only scaler: test RMSE {rmse_train_only:.4f}")
+    print(f"full-data scaler:  test RMSE {rmse_full_data:.4f}")
+    print(f"the full-data scaler appears {rmse_train_only / rmse_full_data:.1f}x more accurate")
 
     for label, predict, (mean, std) in [
-        ("honest", honest, (train_mean, train_std)),
-        ("leaked", leaked, (full_mean, full_std)),
+        ("train-only", train_only, (train_mean, train_std)),
+        ("full-data", full_data, (full_mean, full_std)),
     ]:
         report = vc.check(
             predict, X_train=x_train, X_test=x_test, y_test=y_test,
