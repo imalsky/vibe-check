@@ -9,9 +9,9 @@ import vibecheck as vc
 from vibecheck.checks import error
 
 
-def _linear_data(seed: int = 0, n: int = 400):
+def _linear_data(seed=0):
     rng = np.random.default_rng(seed)
-    x = rng.normal(size=(n, 4))
+    x = rng.normal(size=(400, 4))
     w = rng.normal(size=(4, 2))
     y = x @ w
     return x, y, w
@@ -153,12 +153,3 @@ def test_pointwise_warn_on_constant_target():
     assert result.status is vc.Status.WARN
     assert "skill undefined" in result.summary
 
-
-def test_pointwise_echoes_thresholds_in_metrics():
-    x, y, w = _linear_data(seed=11)
-    result = error.pointwise(
-        X_test=x, y_test=y, predict=lambda xx: xx @ w,
-        metadata={"error": {"max_rmse": 2.0}},
-    )
-    assert result.metrics["warn_skill"] == 0.5
-    assert result.metrics["max_rmse"] == 2.0

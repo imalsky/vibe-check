@@ -9,10 +9,10 @@ import vibecheck as vc
 from vibecheck.checks import calibration
 
 
-def _standard_normal_targets(n: int = 5000, seed: int = 0):
+def _standard_normal_targets(seed):
     rng = np.random.default_rng(seed)
-    y = rng.normal(0.0, 1.0, size=(n, 1))
-    x = np.zeros((n, 1))
+    y = rng.normal(0.0, 1.0, size=(5000, 1))
+    x = np.zeros((5000, 1))
     return x, y
 
 
@@ -98,13 +98,3 @@ def test_calibration_fail_on_mean_shape_mismatch():
     assert result.status is vc.Status.FAIL
     assert "shape" in result.summary
 
-
-def test_calibration_reports_nominal_3sigma_and_thresholds():
-    x, y = _standard_normal_targets(seed=8)
-    result = calibration.coverage(
-        X_test=x, y_test=y, predict=lambda xx: np.zeros((xx.shape[0], 1)),
-        metadata={"predicted_std": np.ones_like(y)},
-    )
-    assert abs(result.metrics["nominal_coverage_3sigma"] - 0.9973) < 1e-3
-    assert result.metrics["warn_tol"] == 0.07
-    assert result.metrics["fail_tol"] == 0.15

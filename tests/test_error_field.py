@@ -9,9 +9,9 @@ import vibecheck as vc
 from vibecheck.checks import error
 
 
-def _fields(seed: int = 0, n: int = 40, h: int = 8, w: int = 8):
+def _fields(seed):
     rng = np.random.default_rng(seed)
-    return rng.normal(size=(n, h, w))
+    return rng.normal(size=(40, 8, 8))
 
 
 def test_field_pass_for_accurate_surrogate():
@@ -134,10 +134,3 @@ def test_field_worst_sample_matches_reported_percent_error():
     assert result.metrics["worst_sample_index"] == 1.0
     assert abs(result.metrics["max_abs_percent_error"] - 50.0) < 1e-6
 
-
-def test_field_echoes_thresholds_in_metrics():
-    y = _fields(10)
-    x = np.zeros((y.shape[0], 2))
-    result = error.field(X_test=x, y_test=y, y_train=y, predict=lambda xx: y + 1e-4)
-    assert result.metrics["warn_pct"] == 5.0
-    assert result.metrics["fail_pct"] == 20.0

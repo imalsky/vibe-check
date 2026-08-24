@@ -72,6 +72,16 @@ def test_monotonic_fail_on_decreasing_rows():
     assert result.metrics["max_violation_fraction"] > 0.01
 
 
+def test_bounds_pass_when_within_bounds():
+    y = np.full((100, 2), 0.5)
+    result = constraints.physical(
+        X_test=np.zeros((100, 1)),
+        predict=_const_predict(y),
+        metadata={"constraints": [{"type": "bounds", "low": 0.0, "high": 1.0}]},
+    )
+    assert result.status is vc.Status.PASS
+
+
 def test_bounds_fail_on_large_out_of_bounds_fraction():
     y = np.full((100, 2), 5.0)  # every value above the upper bound
     result = constraints.physical(

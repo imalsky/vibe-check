@@ -8,10 +8,10 @@ import vibecheck as vc
 from vibecheck.checks import leakage
 
 
-def _split(seed: int = 0):
-    rng = np.random.default_rng(seed)
-    # Train and test are drawn from different means, so the train-only and
-    # full-data statistics genuinely differ and leakage is detectable.
+def _split():
+    rng = np.random.default_rng(0)
+    # Train and test have different means, so train-only and full-data
+    # statistics differ and leakage is detectable.
     x_train = rng.normal(0.0, 1.0, size=(200, 3))
     x_test = rng.normal(5.0, 2.0, size=(200, 3))
     return x_train, x_test
@@ -37,6 +37,15 @@ def test_normalization_fail_when_fit_on_full_data():
     assert result.metrics["rel_distance_to_full_stats"] < result.metrics[
         "rel_distance_to_train_stats"
     ]
+
+
+def test_normalization_warn_when_stats_match_neither():
+    x_train, x_test = _split()
+    norm = {"mean": x_train.mean(axis=0) + 3.0, "std": x_train.std(axis=0) * 2.0}
+    result = leakage.normalization(
+        X_train=x_train, X_test=x_test, metadata={"normalization": norm}
+    )
+    assert result.status is vc.Status.WARN
 
 
 def test_normalization_handles_zero_mean_features():

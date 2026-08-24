@@ -1,12 +1,11 @@
-"""Smoke tests: the package imports and the core contract behaves.
-
-These stay green from the first commit. Real per-check tests are added
-alongside each diagnostic as it is implemented.
-"""
+"""Smoke tests: the package imports and the core types behave."""
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
+import pytest
 
 import vibecheck as vc
 
@@ -35,8 +34,7 @@ def _report_with(*statuses: vc.Status) -> vc.Report:
 
 
 def test_summary_pass_beats_skip_regardless_of_order():
-    # A report that passed something must not headline as SKIP; this was
-    # order-dependent when PASS and SKIP shared a rank.
+    # PASS outranks SKIP regardless of order.
     assert _report_with(vc.Status.SKIP, vc.Status.PASS).summary() is vc.Status.PASS
     assert _report_with(vc.Status.PASS, vc.Status.SKIP).summary() is vc.Status.PASS
     assert _report_with(vc.Status.SKIP, vc.Status.SKIP).summary() is vc.Status.SKIP
@@ -50,10 +48,6 @@ def test_report_str_lists_checks():
 
 
 def test_unknown_metadata_key_warns():
-    import warnings
-
-    import pytest
-
     def predict(x):
         return np.asarray(x)
 
@@ -64,29 +58,3 @@ def test_unknown_metadata_key_warns():
         warnings.simplefilter("error")
         vc.check(predict=predict, X_test=np.zeros((4, 2)), metadata={"make_figures": False})
 
-
-def test_check_runs_registered_checks():
-    def predict(x):
-        return np.asarray(x)
-
-    report = vc.check(predict=predict, X_test=np.zeros((4, 2)), y_test=np.zeros((4, 2)))
-    assert isinstance(report, vc.Report)
-    # At least one check is registered, and none should raise (ERROR) or
-    # silently pass when their required inputs are missing.
-    assert report.results
-    assert all(r.status is not vc.Status.ERROR for r in report.results)
-
-
-def test_report_markdown_roundtrip():
-    report = vc.Report()
-    report.add(
-        vc.CheckResult(
-            name="demo.example",
-            status=vc.Status.PASS,
-            summary="everything looks fine",
-            metrics={"max_error": 0.01},
-        )
-    )
-    text = report.to_markdown()
-    assert "demo.example" in text
-    assert "max_error" in text

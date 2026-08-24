@@ -1,26 +1,22 @@
-"""End-to-end tests: the orchestrator runs every registered check and renders.
-
-These exercise ``vibecheck.check`` over a small real surrogate, covering the
-full contract: the registry, SKIP vs PASS vs FAIL, exception wrapping, and both
-report renderers including embedded figures.
-"""
+"""End-to-end tests: ``vibecheck.check`` over a small fitted surrogate, plus both renderers."""
 
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 import vibecheck as vc
 from vibecheck import core
 
 
-def _fitted_surrogate(seed: int = 0, noise: float = 0.1):
-    rng = np.random.default_rng(seed)
+def _fitted_surrogate():
+    rng = np.random.default_rng(0)
     d_in, d_out = 4, 2
     weight = rng.normal(size=(d_in, d_out))
 
-    def sample(n: int):
+    def sample(n):
         x = rng.normal(size=(n, d_in))
-        y = x @ weight + rng.normal(0.0, noise, size=(n, d_out))
+        y = x @ weight + rng.normal(0.0, 0.1, size=(n, d_out))
         return x, y
 
     x_train, y_train = sample(400)
@@ -69,7 +65,6 @@ def test_clean_surrogate_has_no_failures():
     statuses = {r.name: r.status for r in report.results}
     failed = {n: s for n, s in statuses.items() if s is vc.Status.FAIL}
     assert not failed, f"unexpected failures: {failed}"
-    # error.field does not apply to a small tabular output.
     assert statuses["error.field"] is vc.Status.SKIP
 
 
@@ -85,8 +80,6 @@ def test_leaked_normalization_makes_report_fail():
 
 
 def test_report_renders_markdown_and_html_with_figures():
-    import pytest
-
     pytest.importorskip("matplotlib")
     predict, data, sigma = _fitted_surrogate()
     meta = _clean_metadata(predict, data, sigma)
@@ -99,7 +92,6 @@ def test_report_renders_markdown_and_html_with_figures():
 
     html = report.to_html()
     assert "<!doctype html>" in html
-    # At least one check attached a figure, embedded as base64 PNG.
     assert "data:image/png;base64," in html
 
 

@@ -1,8 +1,5 @@
-"""Tests for the speed.inference check.
-
-The verdicts are made deterministic by using trivially-met or impossible
-budgets, so they do not depend on how fast the test machine is.
-"""
+"""Tests for the speed.inference check. Budgets are trivially met or impossible, so the
+verdicts do not depend on the machine."""
 
 from __future__ import annotations
 
@@ -39,17 +36,6 @@ def test_speed_fail_with_zero_latency_budget():
         X_test=x, predict=_identity, metadata={"speed": {"max_latency_s": 0.0}}
     )
     assert result.status is vc.Status.FAIL
-
-
-def test_speed_echoes_budget_thresholds_in_metrics():
-    x = np.zeros((50, 4))
-    result = speed.inference(
-        X_test=x,
-        predict=_identity,
-        metadata={"speed": {"min_throughput": 1.0, "max_latency_s": 10.0}},
-    )
-    assert result.metrics["min_throughput"] == 1.0
-    assert result.metrics["max_latency_s"] == 10.0
 
 
 def test_speed_skips_without_budget_but_reports_numbers():

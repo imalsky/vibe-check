@@ -1,9 +1,4 @@
-"""Tests for ``Report.to_html``.
-
-Covers the multi-check render, HTML escaping, the empty report, figure
-embedding via a stub figure (so matplotlib is not needed), and the
-file-writing path.
-"""
+"""Tests for the report renderers. A stub figure stands in for matplotlib."""
 
 from __future__ import annotations
 
@@ -13,8 +8,6 @@ import vibecheck as vc
 
 
 class _StubFigure:
-    """Minimal stand-in for a matplotlib Figure: just enough ``savefig``."""
-
     def __init__(self, payload: bytes = b"\x89PNG\r\n-stub-bytes"):
         self.payload = payload
 
@@ -55,7 +48,6 @@ def test_html_renders_checks_and_overall_status():
     assert "demo.fail" in html
     assert "max_error" in html
     assert "residuals exceed tolerance" in html
-    # Worst status across PASS and FAIL is FAIL.
     assert "Overall:" in html
     assert "FAIL" in html
 
@@ -77,7 +69,6 @@ def test_html_escapes_text():
 def test_empty_report_html():
     html = vc.Report().to_html()
     assert "No checks were run." in html
-    # An empty report summarizes as SKIP.
     assert "SKIP" in html
 
 
@@ -124,7 +115,6 @@ def test_html_writes_file(tmp_path):
 def test_html_overview_table_links_sections_worst_first():
     html = _report_with_two_checks().to_html()
     assert '<table class="overview">' in html
-    # The failing check is listed before the passing one in the overview.
     assert html.index('href="#check-demo-fail"') < html.index('href="#check-demo-pass"')
     assert 'id="check-demo-fail"' in html
     assert 'id="check-demo-pass"' in html
@@ -177,7 +167,6 @@ def test_markdown_summary_table_and_figure_note():
     report.results[0].figures = [_StubFigure()]
     md = report.to_markdown()
     assert "| check | status | summary |" in md
-    # Worst first: the FAIL row precedes the PASS row in the table.
     assert md.index("| demo.fail | FAIL |") < md.index("| demo.pass | PASS |")
     assert "(1 figure attached; see the HTML report)" in md
 
