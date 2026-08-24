@@ -30,16 +30,16 @@ turns on more checks.
 ## First run
 
 `examples/quickstart.py` is a complete run on a linear least-squares
-surrogate. The README shows the script and its output. The call that does the
-work:
+surrogate for 1-D diffusion. The README shows the script and its output. The
+call that does the work:
 
 ```python
 report = vc.check(
     predict,
-    X_train=x_train, y_train=y_train,
-    X_test=x_test, y_test=y_test,
+    X_train=u0_train, y_train=ut_train,
+    X_test=u0_test, y_test=ut_test,
     metadata={
-        "normalization": {"mean": x_train.mean(0), "std": x_train.std(0)},
+        "normalization": {"mean": u0_train.mean(0), "std": u0_train.std(0)},
         "speed": {"min_throughput": 1e4},
     },
 )
