@@ -33,7 +33,7 @@ def sample(n):
     u0 = np.fft.ifft(coeffs, axis=1).real
     u_t = np.fft.ifft(coeffs * decay, axis=1).real
     scale = u0.std(axis=1, keepdims=True)
-    return u0 / scale, u_t / scale + rng.normal(0.0, 0.02, size=u_t.shape)
+    return u0 / scale, u_t / scale + rng.normal(0.0, 0.008, size=u_t.shape)
 
 
 u0_train, ut_train = sample(400)
