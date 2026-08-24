@@ -28,12 +28,17 @@ The distribution is named `vibe-check`; the module you import is `vibecheck`.
 ## Example
 
 `examples/quickstart.py` fits a linear least-squares surrogate to synthetic
-data and checks it. It needs nothing beyond numpy.
+data and checks it. It needs numpy and matplotlib.
 
 ```python
+import pathlib
+
+import matplotlib.style
 import numpy as np
 
 import vibecheck as vc
+
+matplotlib.style.use(pathlib.Path(__file__).with_name("science.mplstyle"))
 
 rng = np.random.default_rng(0)
 w_true = rng.normal(size=(4, 2))
@@ -61,20 +66,23 @@ report = vc.check(
     metadata={
         "normalization": {"mean": x_train.mean(0), "std": x_train.std(0)},
         "speed": {"min_throughput": 1e4},
+        "make_figures": True,
     },
 )
 print(report)
 report.to_markdown("report.md")
 report.to_html("report.html")
+
+error = next(r for r in report.results if r.name == "error.pointwise")
+error.figures[0].savefig("predicted_vs_true.png")
 ```
 
-The script prints one line per check and writes `report.md` and
-`report.html`. A check that did not get the inputs it needs reports SKIP and
-names them. The HTML report embeds figures such as this one, from the FNO
-Burgers example: the worst test sample, true and predicted, with its percent
-error.
+The script prints one line per check (SKIP means the check did not get the
+inputs it needs, and the line names them) and writes `report.md`,
+`report.html`, and the `error.pointwise` figure below: predicted against true
+test values.
 
-![True and predicted Burgers solution for the worst test sample, with the percent error](docs/figures/fno_burgers_error_field.png)
+![Predicted against true test values for the least-squares surrogate](docs/figures/quickstart_predicted_vs_true.png)
 
 ## What it checks
 

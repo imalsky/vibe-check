@@ -2,12 +2,17 @@
 
     python examples/quickstart.py
 
-Writes report.md and report.html to the current directory.
+Writes report.md, report.html, and predicted_vs_true.png to the current directory.
 """
 
+import pathlib
+
+import matplotlib.style
 import numpy as np
 
 import vibecheck as vc
+
+matplotlib.style.use(pathlib.Path(__file__).with_name("science.mplstyle"))
 
 rng = np.random.default_rng(0)
 w_true = rng.normal(size=(4, 2))
@@ -35,8 +40,12 @@ report = vc.check(
     metadata={
         "normalization": {"mean": x_train.mean(0), "std": x_train.std(0)},
         "speed": {"min_throughput": 1e4},
+        "make_figures": True,
     },
 )
 print(report)
 report.to_markdown("report.md")
 report.to_html("report.html")
+
+error = next(r for r in report.results if r.name == "error.pointwise")
+error.figures[0].savefig("predicted_vs_true.png")
