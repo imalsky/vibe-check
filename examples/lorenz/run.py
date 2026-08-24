@@ -5,6 +5,10 @@ grid (a short ordered trajectory), then runs vibe-check on it. A per-channel
 predictive standard deviation is estimated from validation residuals, so this
 example also exercises the calibration check. Writes a report next to this file.
 
+The trajectory is produced by a fixed-step RK4 integrator rather than an
+adaptive one, so the whole example is reproducible run to run and machine to
+machine. See ``integrate`` for why that matters for a chaotic system.
+
 Run:
 
     python examples/lorenz/run.py
@@ -17,7 +21,6 @@ import pathlib
 import matplotlib
 import matplotlib.style
 import numpy as np
-from scipy.integrate import solve_ivp
 from sklearn.neural_network import MLPRegressor
 
 import vibecheck as vc
@@ -33,11 +36,38 @@ SEED = 0
 SIGMA, RHO, BETA = 10.0, 28.0, 8.0 / 3.0
 DT = 0.02
 HORIZON = 6  # number of future states the surrogate predicts
+SUBSTEPS = 4  # integrator sub-steps per output step (internal step DT / SUBSTEPS)
 
 
-def rhs(t, s):
+def rhs(s):
     x, y, z = s
-    return [SIGMA * (y - x), x * (RHO - z) - y, x * y - BETA * z]
+    return np.array([SIGMA * (y - x), x * (RHO - z) - y, x * y - BETA * z])
+
+
+def integrate(s0, n_steps, dt=DT, substeps=SUBSTEPS):
+    """Classical RK4 on a fixed uniform grid. Returns ``n_steps`` states.
+
+    Deliberately not an adaptive solver. Lorenz is chaotic, and over the 170
+    time units this example covers, any difference in the sequence of steps
+    grows to the size of the attractor itself. An adaptive solver chooses its
+    steps from error estimates that shift between library versions and
+    platforms, so the trajectory, and every number derived from it, would
+    differ from machine to machine. Fixed steps keep the arithmetic identical
+    everywhere, which is what makes the report this script writes reproducible.
+    """
+    h = dt / substeps
+    out = np.empty((n_steps, 3))
+    s = np.asarray(s0, dtype=float)
+    out[0] = s
+    for i in range(1, n_steps):
+        for _ in range(substeps):
+            k1 = rhs(s)
+            k2 = rhs(s + (0.5 * h) * k1)
+            k3 = rhs(s + (0.5 * h) * k2)
+            k4 = rhs(s + h * k3)
+            s = s + (h / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
+        out[i] = s
+    return out
 
 
 def make_windows():
@@ -48,12 +78,7 @@ def make_windows():
     boundary (the correct hold-out for a single sequence).
     """
     n_steps = 8500
-    t_eval = np.arange(n_steps) * DT
-    sol = solve_ivp(
-        rhs, (t_eval[0], t_eval[-1]), [1.0, 1.0, 1.0], method="RK45",
-        t_eval=t_eval, rtol=1e-9, atol=1e-9,
-    )
-    states = sol.y.T[500:]  # drop transient onto the attractor
+    states = integrate([1.0, 1.0, 1.0], n_steps)[500:]  # drop transient onto attractor
 
     n = states.shape[0] - HORIZON
     x = states[:n]
