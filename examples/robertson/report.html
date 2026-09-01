@@ -34,8 +34,8 @@ img{max-width:100%;height:auto;}
 <tr><td><a href="#check-error-pointwise">error.pointwise</a></td><td><span class="status st-pass">PASS</span></td><td>RMSE 0.001481, skill 0.99</td></tr>
 <tr><td><a href="#check-constraints-physical">constraints.physical</a></td><td><span class="status st-pass">PASS</span></td><td>all declared physical constraints satisfied</td></tr>
 <tr><td><a href="#check-export-roundtrip">export.roundtrip</a></td><td><span class="status st-pass">PASS</span></td><td>exported model matches in-memory model (max abs diff 6.41e-08)</td></tr>
-<tr><td><a href="#check-speed-inference">speed.inference</a></td><td><span class="status st-pass">PASS</span></td><td>within budget: 1726959 samples/s, 5.79e-07s/sample</td></tr>
-<tr><td><a href="#check-error-field">error.field</a></td><td><span class="status st-skip">SKIP</span></td><td>skipped: output is not a spatial field (field size 3)</td></tr>
+<tr><td><a href="#check-speed-inference">speed.inference</a></td><td><span class="status st-pass">PASS</span></td><td>within budget: 1456395 samples/s, 6.87e-07s/sample</td></tr>
+<tr><td><a href="#check-error-field">error.field</a></td><td><span class="status st-skip">SKIP</span></td><td>skipped: output is not a spatial field (field size 3); set metadata[&#x27;error_field&#x27;][&#x27;is_field&#x27;] = True to force it</td></tr>
 <tr><td><a href="#check-calibration-coverage">calibration.coverage</a></td><td><span class="status st-skip">SKIP</span></td><td>skipped: no predicted uncertainty (return (mean, std) or set metadata[&#x27;predicted_std&#x27;])</td></tr>
 </table>
 <section class="check" id="check-leakage-normalization">
@@ -109,7 +109,7 @@ img{max-width:100%;height:auto;}
 </section>
 <section class="check" id="check-error-field">
 <h2>error.field <span class="status st-skip">SKIP</span></h2>
-<p>skipped: output is not a spatial field (field size 3)</p>
+<p>skipped: output is not a spatial field (field size 3); set metadata[&#x27;error_field&#x27;][&#x27;is_field&#x27;] = True to force it</p>
 </section>
 <section class="check" id="check-calibration-coverage">
 <h2>calibration.coverage <span class="status st-skip">SKIP</span></h2>
@@ -139,11 +139,11 @@ img{max-width:100%;height:auto;}
 </section>
 <section class="check" id="check-speed-inference">
 <h2>speed.inference <span class="status st-pass">PASS</span></h2>
-<p>within budget: 1726959 samples/s, 5.79e-07s/sample</p>
+<p>within budget: 1456395 samples/s, 6.87e-07s/sample</p>
 <ul class="metrics">
-<li>median_batch_seconds: 0.0005524</li>
-<li>throughput_samples_per_s: 1.727e+06</li>
-<li>latency_per_sample_s: 5.791e-07</li>
+<li>median_batch_seconds: 0.000655</li>
+<li>throughput_samples_per_s: 1.456e+06</li>
+<li>latency_per_sample_s: 6.866e-07</li>
 <li>n_samples: 954</li>
 <li>min_throughput: 10000</li>
 </ul>

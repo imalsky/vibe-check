@@ -23,5 +23,7 @@ pytest
 3. Add a test with a case that should PASS and a case that should FAIL.
 4. In the docstring, state what the check assumes and what WARN and FAIL mean.
 
-The core depends only on numpy. Plotting lives behind the `viz` extra.
-Framework code (torch, onnx) is imported inside the check that needs it.
+The core depends only on numpy. Plotting lives behind the `viz` extra. No
+check imports a framework: the user wraps the model in a callable, and
+`vibecheck._utils.to_numpy` converts torch and jax outputs without importing
+either.

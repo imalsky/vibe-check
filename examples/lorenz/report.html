@@ -34,9 +34,9 @@ img{max-width:100%;height:auto;}
 <tr><td><a href="#check-distribution-coverage">distribution.coverage</a></td><td><span class="status st-pass">PASS</span></td><td>0.0% of test points outside the training domain (within tolerance)</td></tr>
 <tr><td><a href="#check-error-pointwise">error.pointwise</a></td><td><span class="status st-pass">PASS</span></td><td>RMSE 0.1565, skill 0.98</td></tr>
 <tr><td><a href="#check-export-roundtrip">export.roundtrip</a></td><td><span class="status st-pass">PASS</span></td><td>exported model matches in-memory model (max abs diff 2.9e-06)</td></tr>
-<tr><td><a href="#check-speed-inference">speed.inference</a></td><td><span class="status st-pass">PASS</span></td><td>within budget: 762450 samples/s, 1.31e-06s/sample</td></tr>
-<tr><td><a href="#check-error-field">error.field</a></td><td><span class="status st-skip">SKIP</span></td><td>skipped: output is not a spatial field (field size 18)</td></tr>
-<tr><td><a href="#check-constraints-physical">constraints.physical</a></td><td><span class="status st-skip">SKIP</span></td><td>skipped: need predict, X_test, and metadata[&#x27;constraints&#x27;]</td></tr>
+<tr><td><a href="#check-speed-inference">speed.inference</a></td><td><span class="status st-pass">PASS</span></td><td>within budget: 647581 samples/s, 1.54e-06s/sample</td></tr>
+<tr><td><a href="#check-error-field">error.field</a></td><td><span class="status st-skip">SKIP</span></td><td>skipped: output is not a spatial field (field size 18); set metadata[&#x27;error_field&#x27;][&#x27;is_field&#x27;] = True to force it</td></tr>
+<tr><td><a href="#check-constraints-physical">constraints.physical</a></td><td><span class="status st-skip">SKIP</span></td><td>skipped: need metadata[&#x27;constraints&#x27;] and predictions (predict with X_test, or y_pred)</td></tr>
 </table>
 <section class="check" id="check-leakage-normalization">
 <h2>leakage.normalization <span class="status st-pass">PASS</span></h2>
@@ -124,7 +124,7 @@ img{max-width:100%;height:auto;}
 </section>
 <section class="check" id="check-error-field">
 <h2>error.field <span class="status st-skip">SKIP</span></h2>
-<p>skipped: output is not a spatial field (field size 18)</p>
+<p>skipped: output is not a spatial field (field size 18); set metadata[&#x27;error_field&#x27;][&#x27;is_field&#x27;] = True to force it</p>
 </section>
 <section class="check" id="check-calibration-coverage">
 <h2>calibration.coverage <span class="status st-warn">WARN</span></h2>
@@ -144,7 +144,7 @@ img{max-width:100%;height:auto;}
 </section>
 <section class="check" id="check-constraints-physical">
 <h2>constraints.physical <span class="status st-skip">SKIP</span></h2>
-<p>skipped: need predict, X_test, and metadata[&#x27;constraints&#x27;]</p>
+<p>skipped: need metadata[&#x27;constraints&#x27;] and predictions (predict with X_test, or y_pred)</p>
 </section>
 <section class="check" id="check-export-roundtrip">
 <h2>export.roundtrip <span class="status st-pass">PASS</span></h2>
@@ -159,11 +159,11 @@ img{max-width:100%;height:auto;}
 </section>
 <section class="check" id="check-speed-inference">
 <h2>speed.inference <span class="status st-pass">PASS</span></h2>
-<p>within budget: 762450 samples/s, 1.31e-06s/sample</p>
+<p>within budget: 647581 samples/s, 1.54e-06s/sample</p>
 <ul class="metrics">
-<li>median_batch_seconds: 0.002214</li>
-<li>throughput_samples_per_s: 7.624e+05</li>
-<li>latency_per_sample_s: 1.312e-06</li>
+<li>median_batch_seconds: 0.002607</li>
+<li>throughput_samples_per_s: 6.476e+05</li>
+<li>latency_per_sample_s: 1.544e-06</li>
 <li>n_samples: 1688</li>
 <li>min_throughput: 10000</li>
 </ul>

@@ -6,8 +6,9 @@ A surrogate (an emulator, neural operator, or learned solver component) is
 usually judged by its average test error. That number can hide problems: the
 model may be extrapolating outside its training data, the preprocessing may
 have leaked test data, or the outputs may break a physical constraint.
-vibe-check takes a `predict` function and your data splits, runs ten checks,
-and writes a report that someone who did not train the model can read.
+vibe-check takes a `predict` function (or saved predictions) and your data
+splits, runs ten checks, and writes a report that someone who did not train
+the model can read.
 
 This work is supported by the US Research Software Sustainability Institute
 (URSSI) via grant G-2022-19347 from the Sloan Foundation.
@@ -61,7 +62,7 @@ def sample(n):
     u0 = np.fft.ifft(coeffs, axis=1).real
     u_t = np.fft.ifft(coeffs * decay, axis=1).real
     scale = u0.std(axis=1, keepdims=True)
-    return u0 / scale, u_t / scale + rng.normal(0.0, 0.02, size=u_t.shape)
+    return u0 / scale, u_t / scale + rng.normal(0.0, 0.008, size=u_t.shape)
 
 
 u0_train, ut_train = sample(400)
@@ -90,7 +91,8 @@ report.to_html("report.html")
 
 The script prints one line per check (SKIP means the check did not get the
 inputs it needs, and the line names them), writes `report.md` and
-`report.html`, and draws the figure below. On the left, one test field
+`report.html`, and draws the figure below; the plotting code is in the
+script and left out above. On the left, one test field
 diffuses from `u(x, 0)` to `u(x, T)` and the surrogate lies over it. On the
 right, predicted against true across the whole test set.
 

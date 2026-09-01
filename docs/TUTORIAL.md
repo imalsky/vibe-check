@@ -12,20 +12,24 @@ pip install -e ".[viz]"
 ```
 
 The core needs only numpy. The `viz` extra adds matplotlib for figures.
-Framework code (torch, onnx) is imported only inside the check that uses it.
+No check imports a framework: you wrap your model in a plain function.
 
 ## What you pass in
 
 A `predict` function that maps a batch of inputs to a batch of outputs, numpy
-in and numpy out:
+in, and numpy, torch, or jax out:
 
 ```
 predict(X) -> y_hat
 ```
 
 and the data splits: `X_train`, `y_train`, `X_test`, `y_test`, and optionally
-`X_val`, `y_val`. Everything else goes in an optional `metadata` dict and
-turns on more checks.
+`X_val`, `y_val`. `predict` is called once on `X_test` and the result is
+shared by the checks. If you have saved predictions for `X_test`, pass them
+as `y_pred` instead of `predict`; the error, calibration, constraint, and
+export checks then run without the model, and the speed check reports SKIP.
+Everything else goes in an optional `metadata` dict and turns on more
+checks.
 
 ## First run
 
@@ -69,12 +73,17 @@ a `metrics` dict. The statuses:
 - `SKIP`: the check did not have the inputs it needs. Not a pass.
 - `ERROR`: the check itself raised.
 
-`report.summary()` returns the worst status across all checks. It can gate CI:
+`report.summary()` returns the worst status across all checks, and
+`report.failed` is True when that is FAIL or ERROR. It can gate CI:
 
 ```python
-if report.summary() is vc.Status.FAIL:
+if report.failed:
     raise SystemExit("surrogate failed validation")
 ```
+
+SKIP is not a pass. A report where every check skipped, because the arrays
+or metadata were missing, is not a green build; in CI, also assert that the
+checks you rely on did not SKIP.
 
 ## Turning on more checks
 

@@ -11,9 +11,9 @@ Overall: **WARN**
 | distribution.coverage | PASS | 0.0% of test points outside the training domain (within tolerance) |
 | error.pointwise | PASS | RMSE 0.1565, skill 0.98 |
 | export.roundtrip | PASS | exported model matches in-memory model (max abs diff 2.9e-06) |
-| speed.inference | PASS | within budget: 762450 samples/s, 1.31e-06s/sample |
-| error.field | SKIP | skipped: output is not a spatial field (field size 18) |
-| constraints.physical | SKIP | skipped: need predict, X_test, and metadata['constraints'] |
+| speed.inference | PASS | within budget: 647581 samples/s, 1.54e-06s/sample |
+| error.field | SKIP | skipped: output is not a spatial field (field size 18); set metadata['error_field']['is_field'] = True to force it |
+| constraints.physical | SKIP | skipped: need metadata['constraints'] and predictions (predict with X_test, or y_pred) |
 
 ## leakage.normalization - PASS
 normalization statistics match the train-only statistics
@@ -94,7 +94,7 @@ Per-channel RMSE:
 (2 figures attached; see the HTML report)
 
 ## error.field - SKIP
-skipped: output is not a spatial field (field size 18)
+skipped: output is not a spatial field (field size 18); set metadata['error_field']['is_field'] = True to force it
 
 ## calibration.coverage - WARN
 coverage gap 0.08 above the warn tolerance, intervals too wide
@@ -112,7 +112,7 @@ coverage gap 0.08 above the warn tolerance, intervals too wide
 (1 figure attached; see the HTML report)
 
 ## constraints.physical - SKIP
-skipped: need predict, X_test, and metadata['constraints']
+skipped: need metadata['constraints'] and predictions (predict with X_test, or y_pred)
 
 ## export.roundtrip - PASS
 exported model matches in-memory model (max abs diff 2.9e-06)
@@ -124,10 +124,10 @@ exported model matches in-memory model (max abs diff 2.9e-06)
 - `rtol`: 0.001
 
 ## speed.inference - PASS
-within budget: 762450 samples/s, 1.31e-06s/sample
+within budget: 647581 samples/s, 1.54e-06s/sample
 
-- `median_batch_seconds`: 0.002214
-- `throughput_samples_per_s`: 7.624e+05
-- `latency_per_sample_s`: 1.312e-06
+- `median_batch_seconds`: 0.002607
+- `throughput_samples_per_s`: 6.476e+05
+- `latency_per_sample_s`: 1.544e-06
 - `n_samples`: 1688
 - `min_throughput`: 10000

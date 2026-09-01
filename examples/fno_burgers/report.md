@@ -12,8 +12,8 @@ Overall: **WARN**
 | error.pointwise | PASS | RMSE 0.001574, skill 0.99 |
 | error.field | PASS | mean field error 0.6%, skill 0.99 |
 | export.roundtrip | PASS | exported model matches in-memory model (max abs diff 0) |
-| speed.inference | PASS | within budget: 5839 samples/s, 0.000171s/sample |
-| constraints.physical | SKIP | skipped: need predict, X_test, and metadata['constraints'] |
+| speed.inference | PASS | within budget: 4644 samples/s, 0.000215s/sample |
+| constraints.physical | SKIP | skipped: need metadata['constraints'] and predictions (predict with X_test, or y_pred) |
 
 ## leakage.normalization - PASS
 normalization statistics match the train-only statistics
@@ -52,8 +52,8 @@ train and held-out marginals are close (max KS 0.11)
 - `max_ks_distance`: 0.1148
 - `worst_feature_index`: 10
 - `mean_ks_distance`: 0.06918
-- `warn_ks`: 0.153
-- `fail_ks`: 0.3059
+- `warn_ks`: 0.2182
+- `fail_ks`: 0.4363
 
 - train vs X_val: max KS 0.114 at feature 11
 - train vs X_test: max KS 0.115 at feature 10
@@ -101,7 +101,7 @@ coverage gap 0.09 above the warn tolerance, intervals too wide
 (1 figure attached; see the HTML report)
 
 ## constraints.physical - SKIP
-skipped: need predict, X_test, and metadata['constraints']
+skipped: need metadata['constraints'] and predictions (predict with X_test, or y_pred)
 
 ## export.roundtrip - PASS
 exported model matches in-memory model (max abs diff 0)
@@ -113,10 +113,10 @@ exported model matches in-memory model (max abs diff 0)
 - `rtol`: 0.001
 
 ## speed.inference - PASS
-within budget: 5839 samples/s, 0.000171s/sample
+within budget: 4644 samples/s, 0.000215s/sample
 
-- `median_batch_seconds`: 0.02569
-- `throughput_samples_per_s`: 5839
-- `latency_per_sample_s`: 0.0001713
+- `median_batch_seconds`: 0.0323
+- `throughput_samples_per_s`: 4644
+- `latency_per_sample_s`: 0.0002153
 - `n_samples`: 150
 - `min_throughput`: 100

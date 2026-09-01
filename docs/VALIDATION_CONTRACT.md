@@ -22,13 +22,19 @@ callable:
 predict: Callable[[ArrayLike], ArrayLike]   # X -> y_hat, batched
 ```
 
-plus, optionally, the arrays used to build and evaluate it:
+It may also return `(mean, std)`. The orchestrator calls it once on
+`X_test`, converts torch or jax outputs to numpy, and shares the result with
+every check; `speed.inference` times it separately. Saved predictions for
+`X_test` can be passed as `y_pred` in place of `predict`.
+
+Also, optionally, the arrays used to build and evaluate it:
 
 ```
 X_train, y_train, X_val, y_val, X_test, y_test : ArrayLike
 ```
 
-and optional metadata describing channels, units, and constraints.
+and an optional `metadata` dict of thresholds, constraints, and extra
+inputs (the table below).
 
 ## CheckResult
 
@@ -39,7 +45,8 @@ Every check returns a `CheckResult`:
 - `summary: str`: one line a non-author can understand.
 - `metrics: dict[str, float]`: machine-readable numbers behind the verdict.
 - `figures: list[Figure]`: optional matplotlib figures (only if `viz` used).
-- `details: str`: optional longer explanation, markdown allowed.
+- `details: str`: optional longer explanation, plain text; line breaks are
+  kept.
 
 ## Report
 
@@ -47,7 +54,8 @@ A `Report` aggregates `CheckResult`s and renders them:
 
 - `report.to_markdown(path)`: text report, no heavy deps.
 - `report.to_html(path)`: self-contained HTML with embedded figures (`viz`).
-- `report.summary()`: the worst status across checks, for CI gating.
+- `report.summary()`: the worst status across checks; `report.failed` is
+  True when it is FAIL or ERROR, for CI gating.
 
 Both renderers accept an optional `title` keyword, so a report can name the
 surrogate it describes. `print(report)` gives a short, per-check listing.
@@ -81,9 +89,9 @@ what it needs returns `SKIP`. Checks record the thresholds they used in
 
 | key                          | used by                 | meaning                                                           |
 |------------------------------|-------------------------|-------------------------------------------------------------------|
-| `normalization`              | `leakage.normalization` | `{"mean", "std"}` (optional `rtol`): the scaler stats you applied |
+| `normalization`              | `leakage.normalization` | `{"mean", "std"}` (optional `rtol`): the scaler stats you applied, per feature or per channel |
 | `split_overlap`              | `leakage.split_overlap` | `{"atol", "max_rows"}`: near-duplicate threshold and subsample cap|
-| `coverage`                   | `distribution.coverage` | `{"warn_frac", "fail_frac", "margin"}`                            |
+| `coverage`                   | `distribution.coverage` | `{"warn_frac", "fail_frac", "margin", "max_rows"}`                |
 | `drift`                      | `distribution.drift`    | `{"warn_ks", "fail_ks"}`                                          |
 | `error`                      | `error.pointwise`       | `{"max_rmse", "warn_skill"}`                                      |
 | `error_field`                | `error.field`           | `{"warn_pct", "fail_pct", "max_rmse", "min_field_size", "is_field"}` |

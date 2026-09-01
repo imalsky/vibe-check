@@ -8,17 +8,22 @@ While the major version is 0 the public API may change.
 First functional release.
 
 - Core types: `Status`, `CheckResult`, `Report` (`to_markdown`, `to_html` with
-  embedded figures, `summary()` for CI gating), and the `check` orchestrator.
-  A check that raises is recorded as ERROR. Unknown top-level `metadata` keys
-  raise a `UserWarning`.
+  embedded figures, `summary()` and `failed` for CI gating), and the `check`
+  orchestrator. `predict` is called once on `X_test` and shared by the
+  checks; it may return torch or jax arrays, or a `(mean, std)` pair. Saved
+  predictions can be passed as `y_pred` instead of `predict`. A check that
+  raises is recorded as ERROR. Unknown top-level `metadata` keys warn.
 - Ten checks: `leakage.normalization`, `leakage.split_overlap`,
   `distribution.coverage`, `distribution.drift`, `error.pointwise`,
   `error.field`, `calibration.coverage`, `constraints.physical`,
   `export.roundtrip`, `speed.inference`. Each returns SKIP when its inputs are
   missing and reads its thresholds from `metadata`. The distribution checks
-  scale their default thresholds with sample size.
+  scale their default thresholds with sample size and feature count;
+  coverage switches to nearest-neighbour distances when features outnumber
+  training rows, as for spatial fields. Normalization statistics may be per
+  feature or per channel.
 - Three examples with committed reports: Robertson stiff kinetics, the Lorenz
   system, and a Fourier neural operator on Burgers.
 - Documentation: validation contract with the metadata table, tutorial, and a
   case study on normalization leakage with a runnable demo.
-- CI on Python 3.10, 3.11, and 3.12 (ruff and pytest), plus a build check.
+- CI on Python 3.10 through 3.13 (ruff and pytest), plus a build check.
