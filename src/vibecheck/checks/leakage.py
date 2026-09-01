@@ -97,9 +97,9 @@ def normalization(**context: Any) -> CheckResult:
             metrics=metrics,
             details=(
                 "The provided mean/std match statistics computed over train plus "
-                "held-out data, not the training split alone. Refit the scaler on "
-                "X_train only."
+                "held-out data, not the training split alone."
             ),
+            action="Refit the scaler on X_train only, then re-evaluate the test error.",
         )
     return CheckResult(
         name=name,
@@ -107,6 +107,10 @@ def normalization(**context: Any) -> CheckResult:
         summary="normalization statistics match neither train-only nor full-data statistics",
         metrics=metrics,
         details="The provided statistics match neither the training split nor the full dataset.",
+        action=(
+            "Recompute the statistics from X_train and pass those; a scaler fit on "
+            "another dataset or an earlier split will not reproduce."
+        ),
     )
 
 
@@ -239,6 +243,10 @@ def split_overlap(**context: Any) -> CheckResult:
             summary=f"{total_exact} row(s) appear in more than one split",
             metrics=metrics,
             details=details,
+            action=(
+                "Deduplicate before splitting, or split by trajectory, run, or "
+                "parameter set rather than by row."
+            ),
         )
     if total_near > 0:
         return CheckResult(
@@ -250,6 +258,10 @@ def split_overlap(**context: Any) -> CheckResult:
             ),
             metrics=metrics,
             details=details,
+            action=(
+                "Split by trajectory, run, or parameter set rather than by row, so "
+                "neighbouring states do not straddle the splits."
+            ),
         )
     return CheckResult(
         name=name,

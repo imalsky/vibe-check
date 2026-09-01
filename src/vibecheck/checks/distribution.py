@@ -118,6 +118,10 @@ def coverage(**context: Any) -> CheckResult:
         fig.tight_layout()
         figures.append(fig)
 
+    action = (
+        "Add training data that spans the flagged feature ranges, or state the "
+        "narrower domain the surrogate is valid on."
+    )
     if frac_out > fail_frac:
         status = Status.FAIL
         summary = (
@@ -136,9 +140,11 @@ def coverage(**context: Any) -> CheckResult:
             f"{frac_out:.1%} of test points outside the training domain "
             f"(within tolerance)"
         )
+        action = ""
 
     return CheckResult(
-        name=name, status=status, summary=summary, metrics=metrics, figures=figures
+        name=name, status=status, summary=summary, metrics=metrics, figures=figures,
+        action=action,
     )
 
 
@@ -195,6 +201,10 @@ def _coverage_nn(name, x_train, x_test, cfg, context) -> CheckResult:
         figures.append(fig)
 
     beyond = "beyond the training set's 99th-percentile neighbour distance"
+    action = (
+        "Add training cases near the flagged test inputs, or state the narrower "
+        "domain the surrogate is valid on."
+    )
     if frac_out > fail_frac:
         status = Status.FAIL
         summary = f"nearest-neighbour mode: {frac_out:.1%} of test points {beyond}"
@@ -207,9 +217,10 @@ def _coverage_nn(name, x_train, x_test, cfg, context) -> CheckResult:
         status = Status.PASS
         summary = f"nearest-neighbour mode: {frac_out:.1%} of test points {beyond}"
         summary += " (within tolerance)"
+        action = ""
     return CheckResult(
         name=name, status=status, summary=summary, metrics=metrics, details=details,
-        figures=figures,
+        figures=figures, action=action,
     )
 
 
@@ -359,6 +370,11 @@ def drift(**context: Any) -> CheckResult:
         fig2.tight_layout(rect=(0, 0, 1, 0.93))
         figures.append(fig2)
 
+    action = (
+        f"Check whether {worst_label} was drawn from the same population as the "
+        "training split; if the shift is intended, expect the coverage and error "
+        "checks to move with it."
+    )
     if rank == 2:
         status = Status.FAIL
         summary = (
@@ -371,6 +387,7 @@ def drift(**context: Any) -> CheckResult:
     else:
         status = Status.PASS
         summary = f"train and held-out marginals are close (max KS {worst:.2f})"
+        action = ""
 
     return CheckResult(
         name=name,
@@ -379,6 +396,7 @@ def drift(**context: Any) -> CheckResult:
         metrics=metrics,
         details=details,
         figures=figures,
+        action=action,
     )
 
 

@@ -77,9 +77,14 @@ def roundtrip(**context: Any) -> CheckResult:
         "rtol": rtol,
     }
 
+    action = (
+        "Compare dtypes and preprocessing on the two paths; a float32 cast or a "
+        "missing normalization step is the usual cause."
+    )
     if frac_fail <= 0.0:
         status = Status.PASS
         summary = f"exported model matches in-memory model (max abs diff {max_abs:.3g})"
+        action = ""
     elif frac_fail <= warn_frac:
         status = Status.WARN
         summary = (
@@ -93,7 +98,9 @@ def roundtrip(**context: Any) -> CheckResult:
             f"{frac_fail:.1%} of outputs differ (max abs diff {max_abs:.3g})"
         )
 
-    return CheckResult(name=name, status=status, summary=summary, metrics=metrics)
+    return CheckResult(
+        name=name, status=status, summary=summary, metrics=metrics, action=action
+    )
 
 
 roundtrip.check_name = "export.roundtrip"

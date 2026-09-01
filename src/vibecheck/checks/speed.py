@@ -93,7 +93,11 @@ def inference(**context: Any) -> CheckResult:
 
     if failures:
         return CheckResult(
-            name=name, status=Status.FAIL, summary="; ".join(failures), metrics=metrics
+            name=name, status=Status.FAIL, summary="; ".join(failures), metrics=metrics,
+            action=(
+                "Batch more inputs per call, export to a compiled runtime, or revise "
+                "the budget to what the host code needs."
+            ),
         )
     return CheckResult(
         name=name,

@@ -77,6 +77,10 @@ def physical(**context: Any) -> CheckResult:
     metrics["max_violation_fraction"] = worst_frac
     details = "\n".join(detail_lines)
 
+    action = (
+        "Enforce the constraint in the model (a projection or output layer) or "
+        "postprocess the outputs, and say which in the model's documentation."
+    )
     if worst_frac > fail_frac:
         status = Status.FAIL
         summary = f"declared constraints violated (worst {worst_frac:.1%} of values)"
@@ -86,9 +90,11 @@ def physical(**context: Any) -> CheckResult:
     else:
         status = Status.PASS
         summary = "all declared physical constraints satisfied"
+        action = ""
 
     return CheckResult(
-        name=name, status=status, summary=summary, metrics=metrics, details=details
+        name=name, status=status, summary=summary, metrics=metrics, details=details,
+        action=action,
     )
 
 

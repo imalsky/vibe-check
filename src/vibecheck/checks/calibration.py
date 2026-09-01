@@ -105,6 +105,16 @@ def coverage(**context: Any) -> CheckResult:
         fig.tight_layout()
         figures.append(fig)
 
+    if signed[1.0] < 0:
+        action = (
+            "Widen the predictive std, or calibrate it on validation residuals; the "
+            "intervals miss the truth more often than they claim."
+        )
+    else:
+        action = (
+            "Shrink the predictive std, or calibrate it on validation residuals; the "
+            "intervals are wider than the errors need."
+        )
     if max_dev > fail_tol:
         status = Status.FAIL
         summary = f"stated uncertainty is miscalibrated: coverage gap {max_dev:.2f}, {direction}"
@@ -114,9 +124,11 @@ def coverage(**context: Any) -> CheckResult:
     else:
         status = Status.PASS
         summary = f"stated uncertainty is well calibrated (coverage gap {max_dev:.2f})"
+        action = ""
 
     return CheckResult(
-        name=name, status=status, summary=summary, metrics=metrics, figures=figures
+        name=name, status=status, summary=summary, metrics=metrics, figures=figures,
+        action=action,
     )
 
 

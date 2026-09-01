@@ -188,3 +188,29 @@ def test_skip_rejects_unknown_check_names():
     predict, data, sigma = _fitted_surrogate()
     with pytest.raises(ValueError, match="speed.inferance"):
         vc.check(predict, skip=["speed.inferance"], **data)
+
+
+def test_every_warn_or_fail_carries_an_action():
+    predict, data, sigma = _fitted_surrogate()
+    x_all = np.concatenate([data["X_train"], data["X_val"], data["X_test"]], axis=0)
+    meta = {
+        "normalization": {"mean": x_all.mean(axis=0), "std": x_all.std(axis=0)},
+        "predicted_std": 0.1 * sigma,
+        "constraints": [{"type": "positivity"}],
+        "exported_predict": lambda x: predict(x) + 1.0,
+        "speed": {"min_throughput": 1e12},
+        "coverage": {"warn_frac": 0.0, "fail_frac": 0.0},
+        "drift": {"warn_ks": 0.0, "fail_ks": 0.0},
+        "error": {"max_rmse": 1e-9},
+    }
+    data["X_test"] = data["X_test"].copy()
+    data["X_test"][:3] = data["X_train"][:3]  # duplicated rows
+    report = vc.check(predict, metadata=meta, **data)
+    flagged = [r for r in report.results if r.status in (vc.Status.WARN, vc.Status.FAIL)]
+    assert {r.name for r in flagged} >= {
+        "leakage.normalization", "leakage.split_overlap", "distribution.coverage",
+        "distribution.drift", "error.pointwise", "calibration.coverage",
+        "constraints.physical", "export.roundtrip", "speed.inference",
+    }
+    missing = [r.name for r in flagged if not r.action]
+    assert not missing, missing

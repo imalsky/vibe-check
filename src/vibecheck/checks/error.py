@@ -153,21 +153,30 @@ def pointwise(**context: Any) -> CheckResult:
 
     skill_val = skill if np.isfinite(skill) else r2
 
+    action = ""
     if not all_finite:
         status = Status.FAIL
         summary = "predictions contain NaN or inf"
+        action = _ACTION_NONFINITE
     elif max_rmse is not None and rmse > float(max_rmse):
         status = Status.FAIL
         summary = f"RMSE {rmse:.4g} exceeds the budget {float(max_rmse):.4g}"
+        action = _ACTION_BUDGET
     elif not np.isfinite(skill_val):
         status = Status.WARN
         summary = f"RMSE {rmse:.4g}; skill undefined (constant target)"
+        action = (
+            "The target is constant on the test split, so the error says little; "
+            "test on a wider set."
+        )
     elif skill_val <= 0:
         status = Status.FAIL
         summary = f"no skill: RMSE {rmse:.4g} is no better than predicting the mean"
+        action = _ACTION_NO_SKILL
     elif skill_val < warn_skill:
         status = Status.WARN
         summary = f"low skill {skill_val:.2f} (RMSE {rmse:.4g})"
+        action = "Look at the worst channels in the table; add data or capacity where they fail."
     else:
         status = Status.PASS
         summary = f"RMSE {rmse:.4g}, skill {skill_val:.2f}"
@@ -179,7 +188,19 @@ def pointwise(**context: Any) -> CheckResult:
         metrics=metrics,
         details=details,
         figures=figures,
+        action=action,
     )
+
+
+_ACTION_NONFINITE = (
+    "Find the inputs that give non-finite outputs; clip or renormalize them, or "
+    "restrict the domain."
+)
+_ACTION_BUDGET = "Train longer or enlarge the model, or revise the budget if it was a guess."
+_ACTION_NO_SKILL = (
+    "The surrogate is not learning the mapping: check that inputs and outputs are "
+    "aligned, the normalization is applied on both paths, and the training loss fell."
+)
 
 
 pointwise.check_name = "error.pointwise"
@@ -290,20 +311,26 @@ def field(**context: Any) -> CheckResult:
     if plt is not None and all_finite:
         figures = _field_figures(plt, y_true[worst], y_hat[worst])
 
+    action = ""
     if not all_finite:
         status, summary = Status.FAIL, "field predictions contain NaN or inf"
+        action = _ACTION_NONFINITE
     elif max_rmse is not None and rmse > float(max_rmse):
         status = Status.FAIL
         summary = f"field RMSE {rmse:.4g} exceeds budget {float(max_rmse):.4g}"
+        action = _ACTION_BUDGET
     elif np.isfinite(skill) and skill <= 0:
         status = Status.FAIL
         summary = "no skill: field error is no better than the mean field"
+        action = _ACTION_NO_SKILL
     elif mean_abs_pct > fail_pct:
         status = Status.FAIL
         summary = f"mean field error {mean_abs_pct:.1f}% exceeds {fail_pct:.0f}%"
+        action = _ACTION_FIELD
     elif mean_abs_pct > warn_pct:
         status = Status.WARN
         summary = f"mean field error {mean_abs_pct:.1f}%"
+        action = _ACTION_FIELD
     else:
         status = Status.PASS
         summary = f"mean field error {mean_abs_pct:.1f}%, skill {skill:.2f}"
@@ -315,7 +342,14 @@ def field(**context: Any) -> CheckResult:
         metrics=metrics,
         details="\n".join(detail_lines),
         figures=figures,
+        action=action,
     )
+
+
+_ACTION_FIELD = (
+    "Look at the worst-sample panel: error concentrated in one region wants "
+    "training data there; error everywhere means the model is underfitting."
+)
 
 
 field.check_name = "error.field"
