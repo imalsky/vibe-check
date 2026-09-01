@@ -640,13 +640,14 @@ def _field_figures(plt, true_field: np.ndarray, pred_field: np.ndarray) -> list:
 
     if true_field.ndim == 2:
         fig, axs = plt.subplots(1, 3, figsize=(11, 3.2))
+        span = float(np.abs(pct).max()) or 1.0  # diverging map centred on zero
         panels = [
-            (axs[0], true_field, "true", "viridis"),
-            (axs[1], pred_field, "predicted", "viridis"),
-            (axs[2], pct, "percent error", "coolwarm"),
+            (axs[0], true_field, "true", "viridis", {}),
+            (axs[1], pred_field, "predicted", "viridis", {}),
+            (axs[2], pct, "percent error", "coolwarm", {"vmin": -span, "vmax": span}),
         ]
-        for ax, data, title, cmap in panels:
-            im = ax.imshow(data, aspect="auto", cmap=cmap)
+        for ax, data, title, cmap, limits in panels:
+            im = ax.imshow(data, aspect="auto", cmap=cmap, **limits)
             ax.set_title(title)
             fig.colorbar(im, ax=ax, fraction=0.046)
         fig.suptitle("error.field: worst sample")
