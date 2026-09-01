@@ -12,8 +12,9 @@ vibecheck 0.1.0; numpy 2.5.2; 2026-09-01; rows: train 5000, val 1294, test 1688;
 | leakage.split_overlap | PASS | no duplicate or near-duplicate rows detected across splits |
 | distribution.coverage | PASS | 0.0% of test points outside the training domain (within tolerance) |
 | error.pointwise | PASS | RMSE 0.1565, skill 0.98 |
+| error.by_input | PASS | error is spread evenly across the inputs (worst bin 1.6x the rest, overall RMSE 0.156) |
 | export.roundtrip | PASS | exported model matches in-memory model (max abs diff 2.9e-06) |
-| speed.inference | PASS | within budget: 688675 samples/s, 1.45e-06s/sample |
+| speed.inference | PASS | within budget: 701847 samples/s, 1.42e-06s/sample |
 | error.field | SKIP | skipped: output is not a spatial field (field size 18); set metadata['error_field']['is_field'] = True to force it |
 | constraints.physical | SKIP | skipped: need metadata['constraints'] and predictions (predict with X_test, or y_pred) |
 
@@ -100,6 +101,26 @@ Per-channel RMSE:
 ## error.field - SKIP
 skipped: output is not a spatial field (field size 18); set metadata['error_field']['is_field'] = True to force it
 
+## error.by_input - PASS
+error is spread evenly across the inputs (worst bin 1.6x the rest, overall RMSE 0.156)
+
+- `overall_rmse`: 0.1565
+- `worst_bin_rmse`: 0.2357
+- `rest_rmse`: 0.145
+- `worst_ratio`: 1.625
+- `worst_feature_index`: 1
+- `worst_bin_low`: -23.97
+- `worst_bin_high`: -12.75
+- `n_bins`: 10
+- `warn_ratio`: 2
+- `fail_ratio`: 3
+
+- feature 0: worst bin [-18, -11.2], RMSE 0.229, 1.6x the rest
+- feature 1: worst bin [-24, -12.7], RMSE 0.236, 1.6x the rest
+- feature 2: worst bin [36.1, 44.7], RMSE 0.205, 1.4x the rest
+
+(1 figure attached; see the HTML report)
+
 ## calibration.coverage - WARN
 coverage gap 0.08 above the warn tolerance, intervals too wide
 
@@ -130,10 +151,10 @@ exported model matches in-memory model (max abs diff 2.9e-06)
 - `rtol`: 0.001
 
 ## speed.inference - PASS
-within budget: 688675 samples/s, 1.45e-06s/sample
+within budget: 701847 samples/s, 1.42e-06s/sample
 
-- `median_batch_seconds`: 0.002451
-- `throughput_samples_per_s`: 6.887e+05
-- `latency_per_sample_s`: 1.452e-06
+- `median_batch_seconds`: 0.002405
+- `throughput_samples_per_s`: 7.018e+05
+- `latency_per_sample_s`: 1.425e-06
 - `n_samples`: 1688
 - `min_throughput`: 10000

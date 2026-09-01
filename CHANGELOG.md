@@ -15,15 +15,17 @@ First functional release.
   `(mean, std)` pair. Saved predictions can be passed as `y_pred` instead of
   `predict`, and `skip` leaves out checks by name. A check that raises is
   recorded as ERROR. Unknown top-level `metadata` keys warn.
-- Ten checks: `leakage.normalization`, `leakage.split_overlap`,
+- Eleven checks: `leakage.normalization`, `leakage.split_overlap`,
   `distribution.coverage`, `distribution.drift`, `error.pointwise`,
-  `error.field`, `calibration.coverage`, `constraints.physical`,
-  `export.roundtrip`, `speed.inference`. Each returns SKIP when its inputs are
-  missing and reads its thresholds from `metadata`. The distribution checks
-  scale their default thresholds with sample size and feature count;
-  coverage switches to nearest-neighbour distances when features outnumber
-  training rows, as for spatial fields. Normalization statistics may be per
-  feature or per channel.
+  `error.field`, `error.by_input`, `calibration.coverage`,
+  `constraints.physical`, `export.roundtrip`, `speed.inference`. Each returns
+  SKIP when its inputs are missing and reads its thresholds from `metadata`.
+  The distribution checks scale their default thresholds with sample size
+  and feature count; coverage switches to nearest-neighbour distances when
+  features outnumber training rows, as for spatial fields. Normalization
+  statistics may be per feature or per channel. `error.field` reports the
+  error in three wavenumber bands; `error.by_input` finds the region of
+  input space where the error concentrates.
 - Three examples with committed reports: Robertson stiff kinetics, the Lorenz
   system, and a Fourier neural operator on Burgers.
 - Documentation: validation contract with the metadata table, tutorial, and a

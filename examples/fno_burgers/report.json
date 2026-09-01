@@ -3,7 +3,7 @@
   "run": {
     "vibecheck": "0.1.0",
     "numpy": "2.5.2",
-    "timestamp": "2026-09-01T19:37:36Z",
+    "timestamp": "2026-09-01T19:48:48Z",
     "splits": {
       "train": 700,
       "val": 150,
@@ -99,9 +99,36 @@
         "worst_sample_index": 107.0,
         "skill_vs_mean_field": 0.993503338999997,
         "warn_pct": 5.0,
-        "fail_pct": 20.0
+        "fail_pct": 20.0,
+        "warn_high_band": 0.5,
+        "min_band_share": 0.0001,
+        "spectral_rel_error_low": 0.0046005527591110205,
+        "spectral_rel_error_mid": 9.341451341220353,
+        "spectral_rel_error_high": 25549.79013305889,
+        "spectral_energy_share_low": 0.9999998654333861,
+        "spectral_energy_share_mid": 1.345665996328869e-07,
+        "spectral_energy_share_high": 1.435338539206668e-14
       },
-      "details": ""
+      "details": "Wavenumber bands, low to high: share of true energy 1, 1.3e-07, 1.4e-14; relative error 0.0046, 9.3, 2.6e+04"
+    },
+    {
+      "name": "error.by_input",
+      "status": "pass",
+      "summary": "error is spread evenly across the inputs (worst bin 1.5x the rest, overall RMSE 0.00157)",
+      "action": "",
+      "metrics": {
+        "overall_rmse": 0.0015744893645081306,
+        "worst_bin_rmse": 0.0021677585914413153,
+        "rest_rmse": 0.0014551959571719112,
+        "worst_ratio": 1.489667821544961,
+        "worst_feature_index": 5.0,
+        "worst_bin_low": -0.36191142985778946,
+        "worst_bin_high": -0.16418184184173606,
+        "n_bins": 7.0,
+        "warn_ratio": 2.0,
+        "fail_ratio": 3.0
+      },
+      "details": "- feature 0: worst bin [-0.0735, 0.115], RMSE 0.00194, 1.3x the rest\n- feature 1: worst bin [-0.516, -0.318], RMSE 0.00172, 1.1x the rest\n- feature 2: worst bin [-0.337, -0.112], RMSE 0.00183, 1.2x the rest\n- feature 3: worst bin [-0.369, -0.199], RMSE 0.00198, 1.3x the rest\n- feature 4: worst bin [-0.361, -0.145], RMSE 0.00204, 1.4x the rest\n- feature 5: worst bin [-0.362, -0.164], RMSE 0.00217, 1.5x the rest\n- feature 6: worst bin [-0.632, -0.421], RMSE 0.0018, 1.2x the rest\n- feature 7: worst bin [-1.16, -0.652], RMSE 0.00201, 1.4x the rest\n- feature 8: worst bin [-1.15, -0.659], RMSE 0.00212, 1.4x the rest\n- feature 9: worst bin [-1.32, -0.658], RMSE 0.0018, 1.2x the rest\n- feature 10: worst bin [0.0863, 0.366], RMSE 0.00185, 1.2x the rest\n- feature 11: worst bin [0.115, 0.357], RMSE 0.00174, 1.1x the rest\n- feature 12: worst bin [0.567, 1.1], RMSE 0.00175, 1.1x the rest\n- feature 13: worst bin [-0.122, 0.118], RMSE 0.00185, 1.2x the rest\n- feature 14: worst bin [-0.149, 0.124], RMSE 0.00177, 1.2x the rest\n- feature 15: worst bin [0.353, 0.648], RMSE 0.00178, 1.2x the rest\n- feature 16: worst bin [0.649, 1.01], RMSE 0.00199, 1.3x the rest\n- feature 17: worst bin [0.598, 0.983], RMSE 0.00192, 1.3x the rest\n- feature 18: worst bin [0.578, 0.996], RMSE 0.00171, 1.1x the rest\n- feature 19: worst bin [0.171, 0.374], RMSE 0.00196, 1.3x the rest"
     },
     {
       "name": "calibration.coverage",
@@ -146,12 +173,12 @@
     {
       "name": "speed.inference",
       "status": "pass",
-      "summary": "within budget: 4486 samples/s, 0.000223s/sample",
+      "summary": "within budget: 4286 samples/s, 0.000233s/sample",
       "action": "",
       "metrics": {
-        "median_batch_seconds": 0.03343629100709222,
-        "throughput_samples_per_s": 4486.143512992612,
-        "latency_per_sample_s": 0.00022290860671394814,
+        "median_batch_seconds": 0.03499841701705009,
+        "throughput_samples_per_s": 4285.90812912838,
+        "latency_per_sample_s": 0.00023332278011366724,
         "n_samples": 150.0,
         "min_throughput": 100.0
       },

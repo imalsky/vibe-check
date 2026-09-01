@@ -13,8 +13,9 @@ vibecheck 0.1.0; numpy 2.5.2; 2026-09-01; rows: train 700, val 150, test 150; in
 | distribution.drift | PASS | train and held-out marginals are close (max KS 0.11) |
 | error.pointwise | PASS | RMSE 0.001574, skill 0.99 |
 | error.field | PASS | mean field error 0.6%, skill 0.99 |
+| error.by_input | PASS | error is spread evenly across the inputs (worst bin 1.5x the rest, overall RMSE 0.00157) |
 | export.roundtrip | PASS | exported model matches in-memory model (max abs diff 0) |
-| speed.inference | PASS | within budget: 4486 samples/s, 0.000223s/sample |
+| speed.inference | PASS | within budget: 4286 samples/s, 0.000233s/sample |
 | constraints.physical | SKIP | skipped: need metadata['constraints'] and predictions (predict with X_test, or y_pred) |
 
 ## leakage.normalization - PASS
@@ -84,6 +85,53 @@ mean field error 0.6%, skill 0.99
 - `skill_vs_mean_field`: 0.9935
 - `warn_pct`: 5
 - `fail_pct`: 20
+- `warn_high_band`: 0.5
+- `min_band_share`: 0.0001
+- `spectral_rel_error_low`: 0.004601
+- `spectral_rel_error_mid`: 9.341
+- `spectral_rel_error_high`: 2.555e+04
+- `spectral_energy_share_low`: 1
+- `spectral_energy_share_mid`: 1.346e-07
+- `spectral_energy_share_high`: 1.435e-14
+
+Wavenumber bands, low to high: share of true energy 1, 1.3e-07, 1.4e-14; relative error 0.0046, 9.3, 2.6e+04
+
+(2 figures attached; see the HTML report)
+
+## error.by_input - PASS
+error is spread evenly across the inputs (worst bin 1.5x the rest, overall RMSE 0.00157)
+
+- `overall_rmse`: 0.001574
+- `worst_bin_rmse`: 0.002168
+- `rest_rmse`: 0.001455
+- `worst_ratio`: 1.49
+- `worst_feature_index`: 5
+- `worst_bin_low`: -0.3619
+- `worst_bin_high`: -0.1642
+- `n_bins`: 7
+- `warn_ratio`: 2
+- `fail_ratio`: 3
+
+- feature 0: worst bin [-0.0735, 0.115], RMSE 0.00194, 1.3x the rest
+- feature 1: worst bin [-0.516, -0.318], RMSE 0.00172, 1.1x the rest
+- feature 2: worst bin [-0.337, -0.112], RMSE 0.00183, 1.2x the rest
+- feature 3: worst bin [-0.369, -0.199], RMSE 0.00198, 1.3x the rest
+- feature 4: worst bin [-0.361, -0.145], RMSE 0.00204, 1.4x the rest
+- feature 5: worst bin [-0.362, -0.164], RMSE 0.00217, 1.5x the rest
+- feature 6: worst bin [-0.632, -0.421], RMSE 0.0018, 1.2x the rest
+- feature 7: worst bin [-1.16, -0.652], RMSE 0.00201, 1.4x the rest
+- feature 8: worst bin [-1.15, -0.659], RMSE 0.00212, 1.4x the rest
+- feature 9: worst bin [-1.32, -0.658], RMSE 0.0018, 1.2x the rest
+- feature 10: worst bin [0.0863, 0.366], RMSE 0.00185, 1.2x the rest
+- feature 11: worst bin [0.115, 0.357], RMSE 0.00174, 1.1x the rest
+- feature 12: worst bin [0.567, 1.1], RMSE 0.00175, 1.1x the rest
+- feature 13: worst bin [-0.122, 0.118], RMSE 0.00185, 1.2x the rest
+- feature 14: worst bin [-0.149, 0.124], RMSE 0.00177, 1.2x the rest
+- feature 15: worst bin [0.353, 0.648], RMSE 0.00178, 1.2x the rest
+- feature 16: worst bin [0.649, 1.01], RMSE 0.00199, 1.3x the rest
+- feature 17: worst bin [0.598, 0.983], RMSE 0.00192, 1.3x the rest
+- feature 18: worst bin [0.578, 0.996], RMSE 0.00171, 1.1x the rest
+- feature 19: worst bin [0.171, 0.374], RMSE 0.00196, 1.3x the rest
 
 (1 figure attached; see the HTML report)
 
@@ -117,10 +165,10 @@ exported model matches in-memory model (max abs diff 0)
 - `rtol`: 0.001
 
 ## speed.inference - PASS
-within budget: 4486 samples/s, 0.000223s/sample
+within budget: 4286 samples/s, 0.000233s/sample
 
-- `median_batch_seconds`: 0.03344
-- `throughput_samples_per_s`: 4486
-- `latency_per_sample_s`: 0.0002229
+- `median_batch_seconds`: 0.035
+- `throughput_samples_per_s`: 4286
+- `latency_per_sample_s`: 0.0002333
 - `n_samples`: 150
 - `min_throughput`: 100

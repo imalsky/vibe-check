@@ -3,7 +3,7 @@
   "run": {
     "vibecheck": "0.1.0",
     "numpy": "2.5.2",
-    "timestamp": "2026-09-01T19:36:40Z",
+    "timestamp": "2026-09-01T19:42:06Z",
     "splits": {
       "train": 5000,
       "val": 1294,
@@ -96,6 +96,25 @@
       "details": ""
     },
     {
+      "name": "error.by_input",
+      "status": "pass",
+      "summary": "error is spread evenly across the inputs (worst bin 1.6x the rest, overall RMSE 0.156)",
+      "action": "",
+      "metrics": {
+        "overall_rmse": 0.15648210152120268,
+        "worst_bin_rmse": 0.23567191485511635,
+        "rest_rmse": 0.14502273434537913,
+        "worst_ratio": 1.625068758487559,
+        "worst_feature_index": 1.0,
+        "worst_bin_low": -23.97492875444777,
+        "worst_bin_high": -12.746323691403573,
+        "n_bins": 10.0,
+        "warn_ratio": 2.0,
+        "fail_ratio": 3.0
+      },
+      "details": "- feature 0: worst bin [-18, -11.2], RMSE 0.229, 1.6x the rest\n- feature 1: worst bin [-24, -12.7], RMSE 0.236, 1.6x the rest\n- feature 2: worst bin [36.1, 44.7], RMSE 0.205, 1.4x the rest"
+    },
+    {
       "name": "calibration.coverage",
       "status": "warn",
       "summary": "coverage gap 0.08 above the warn tolerance, intervals too wide",
@@ -138,12 +157,12 @@
     {
       "name": "speed.inference",
       "status": "pass",
-      "summary": "within budget: 688675 samples/s, 1.45e-06s/sample",
+      "summary": "within budget: 701847 samples/s, 1.42e-06s/sample",
       "action": "",
       "metrics": {
-        "median_batch_seconds": 0.0024510840012226254,
-        "throughput_samples_per_s": 688674.8879916023,
-        "latency_per_sample_s": 1.4520639817669582e-06,
+        "median_batch_seconds": 0.0024050830106716603,
+        "throughput_samples_per_s": 701846.877014277,
+        "latency_per_sample_s": 1.4248122101135428e-06,
         "n_samples": 1688.0,
         "min_throughput": 10000.0
       },
