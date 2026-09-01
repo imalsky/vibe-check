@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 import base64
+import datetime
 import html
 import io
+import json
 import math
 import warnings
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
+
+import numpy as np
 
 
 class Status(Enum):
@@ -44,19 +48,74 @@ class CheckResult:
     metrics: dict[str, float] = field(default_factory=dict)
     details: str = ""
     figures: list[Any] = field(default_factory=list)
+    action: str = ""  # one sentence on what to do about a WARN or FAIL
 
     def __str__(self) -> str:
-        return f"{self.name}: {self.status.value.upper()} - {self.summary}"
+        line = f"{self.name}: {self.status.value.upper()} - {self.summary}"
+        return f"{line}\n    next: {self.action}" if self.action else line
 
 
 @dataclass
 class Report:
-    """Aggregates :class:`CheckResult` objects and renders them."""
+    """Aggregates :class:`CheckResult` objects and renders them.
+
+    ``run`` holds provenance recorded by :func:`check` (package and numpy
+    versions, timestamp, split sizes, shapes); it is empty for a report built
+    by hand.
+    """
 
     results: list[CheckResult] = field(default_factory=list)
+    run: dict[str, Any] = field(default_factory=dict)
 
     def add(self, result: CheckResult) -> None:
         self.results.append(result)
+
+    def _run_line(self) -> str:
+        """One line of provenance from ``run``, or empty."""
+        run = self.run
+        if not run:
+            return ""
+        parts = [f"vibecheck {run.get('vibecheck', '?')}", f"numpy {run.get('numpy', '?')}"]
+        if run.get("timestamp"):
+            parts.append(str(run["timestamp"])[:10])
+        if run.get("splits"):
+            parts.append("rows: " + ", ".join(f"{k} {v}" for k, v in run["splits"].items()))
+        shapes = [
+            f"{label} {tuple(run[key])}"
+            for label, key in (("input", "input_shape"), ("output", "output_shape"))
+            if run.get(key) is not None
+        ]
+        if shapes:
+            parts.append(", ".join(shapes))
+        if run.get("y_pred_supplied"):
+            parts.append("from saved predictions")
+        return "; ".join(parts)
+
+    def to_json(self, path: str | None = None) -> str:
+        """Render the report as JSON and return it, writing ``path`` if given.
+
+        Figures are dropped and non-finite metrics become null.
+        """
+        data = {
+            "overall": self.summary().value,
+            "run": self.run,
+            "checks": [
+                {
+                    "name": r.name,
+                    "status": r.status.value,
+                    "summary": r.summary,
+                    "action": r.action,
+                    "metrics": {k: _json_number(v) for k, v in r.metrics.items()},
+                    "details": r.details,
+                }
+                for r in self.results
+            ],
+        }
+        text = json.dumps(data, indent=2)
+        if path is not None:
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(text)
+        return text
 
     def summary(self) -> Status:
         """Worst status across all checks. An empty report returns ``SKIP``."""
@@ -84,6 +143,8 @@ class Report:
         gets a pointer line.
         """
         lines = [f"# {_oneline(title)}", "", f"Overall: **{self.summary().value.upper()}**", ""]
+        if self._run_line():
+            lines += [self._run_line(), ""]
         if not self.results:
             lines.append("No checks were run.")
             lines.append("")
@@ -98,6 +159,9 @@ class Report:
         for r in self.results:
             lines.append(f"## {_oneline(r.name)} - {r.status.value.upper()}")
             lines.append(_oneline(r.summary))
+            if r.action:
+                lines.append("")
+                lines.append(f"Next: {_oneline(r.action)}")
             if r.metrics:
                 lines.append("")
                 for k, v in r.metrics.items():
@@ -152,6 +216,8 @@ class Report:
             ".metrics{font-family:ui-monospace,monospace;font-size:0.9em;"
             "overflow-wrap:anywhere;}",
             ".details{white-space:pre-line;}",
+            ".run{color:#57606a;font-size:0.9em;}",
+            ".action{font-weight:600;}",
             "img{max-width:100%;height:auto;}",
             "</style>",
             "</head>",
@@ -160,6 +226,8 @@ class Report:
             f'<p>Overall: <span class="status st-{html.escape(overall)}">'
             f"{html.escape(overall.upper())}</span></p>",
         ]
+        if self._run_line():
+            parts.append(f'<p class="run">{html.escape(self._run_line())}</p>')
 
         if not self.results:
             parts.append("<p>No checks were run.</p>")
@@ -183,6 +251,8 @@ class Report:
                 f'<span class="status st-{status}">{status.upper()}</span></h2>'
             )
             parts.append(f"<p>{html.escape(r.summary)}</p>")
+            if r.action:
+                parts.append(f'<p class="action">Next: {html.escape(r.action)}</p>')
             if r.metrics:
                 parts.append('<ul class="metrics">')
                 for k, v in r.metrics.items():
@@ -234,6 +304,15 @@ def _anchor(name: str) -> str:
 def _oneline(text: str) -> str:
     """Collapse whitespace runs and newlines into single spaces."""
     return " ".join(str(text).split())
+
+
+def _json_number(value: Any) -> Any:
+    """A metric as a JSON value: finite numbers as they are, non-finite as None, else text."""
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return _oneline(value)
+    return value if math.isfinite(v) else None
 
 
 def _format_metric(value: Any) -> str:
@@ -307,6 +386,7 @@ def check(
     y_test: Any = None,
     y_pred: Any = None,
     metadata: dict[str, Any] | None = None,
+    skip: Iterable[str] = (),
 ) -> Report:
     """Run every registered check over a surrogate and return a Report.
 
@@ -319,10 +399,42 @@ def check(
 
     The data splits and ``metadata`` are optional. A check whose inputs were
     not given returns ``Status.SKIP``; a check that raises is recorded as
-    ``Status.ERROR`` and the run continues. Unrecognized top-level ``metadata``
-    keys trigger a ``UserWarning``.
+    ``Status.ERROR`` and the run continues. ``skip`` names checks not to run,
+    e.g. ``["speed.inference"]``. Unrecognized top-level ``metadata`` keys
+    trigger a ``UserWarning``. The keys, and the check that reads each:
+
+    - ``normalization``: ``{"mean", "std", "rtol"}``, the scaler statistics
+      you applied, per feature or per channel (leakage.normalization)
+    - ``split_overlap``: ``{"atol", "max_rows"}`` (leakage.split_overlap)
+    - ``coverage``: ``{"warn_frac", "fail_frac", "margin", "max_rows"}``
+      (distribution.coverage)
+    - ``drift``: ``{"warn_ks", "fail_ks"}`` (distribution.drift)
+    - ``error``: ``{"max_rmse", "warn_skill"}`` (error.pointwise)
+    - ``error_field``: ``{"warn_pct", "fail_pct", "max_rmse",
+      "min_field_size", "is_field"}`` (error.field)
+    - ``predicted_std``: array aligned with ``y_test``, or a scalar
+      (calibration.coverage)
+    - ``calibration``: ``{"warn_tol", "fail_tol"}`` (calibration.coverage)
+    - ``constraints``: list of constraint specs, and ``constraints_config``:
+      ``{"fail_frac"}`` (constraints.physical)
+    - ``exported_predict``: a callable for the exported model, and
+      ``export``: ``{"atol", "rtol", "warn_frac"}`` (export.roundtrip)
+    - ``speed``: ``{"min_throughput", "max_latency_s", "warmup", "repeats"}``
+      (speed.inference)
+    - ``make_figures``: ``True`` to attach matplotlib figures (every check
+      that draws one)
     """
+    from . import __version__
     from ._utils import run_predict, to_numpy  # _utils imports this module
+
+    skip = set(skip)
+    known = {getattr(f, "check_name", f.__name__) for f in _REGISTERED_CHECKS}
+    unknown = sorted(skip - known)
+    if unknown:
+        raise ValueError(
+            f"unknown check name(s) in skip: {', '.join(unknown)}; "
+            f"the checks are {', '.join(sorted(known))}"
+        )
 
     report = Report()
     metadata = metadata or {}
@@ -340,7 +452,29 @@ def check(
         y_pred=y_pred, y_pred_std=y_pred_std, predict_error=predict_error,
         metadata=metadata,
     )
+
+    def first_shape(*keys):
+        for key in keys:
+            if context[key] is not None:
+                return list(np.shape(context[key])[1:])
+        return None
+
+    report.run = {
+        "vibecheck": __version__,
+        "numpy": np.__version__,
+        "timestamp": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "splits": {
+            name: int(np.shape(context[f"X_{name}"])[0])
+            for name in ("train", "val", "test")
+            if context[f"X_{name}"] is not None
+        },
+        "input_shape": first_shape("X_test", "X_train", "X_val"),
+        "output_shape": first_shape("y_test", "y_train", "y_val"),
+        "y_pred_supplied": bool(y_pred is not None and predict_error is None and predict is None),
+    }
     for check_fn in _REGISTERED_CHECKS:
+        if getattr(check_fn, "check_name", check_fn.__name__) in skip:
+            continue
         try:
             report.add(check_fn(**context))
         except Exception as exc:

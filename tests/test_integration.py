@@ -174,3 +174,17 @@ def test_raising_predict_fails_the_output_checks_instead_of_erroring():
                  "export.roundtrip", "speed.inference"):
         assert statuses[name] is vc.Status.FAIL, (name, statuses[name])
     assert vc.Status.ERROR not in statuses.values()
+
+
+def test_skip_leaves_named_checks_out():
+    predict, data, sigma = _fitted_surrogate()
+    report = vc.check(predict, skip=["speed.inference"], **data)
+    names = [r.name for r in report.results]
+    assert "speed.inference" not in names
+    assert len(names) == len(core._REGISTERED_CHECKS) - 1
+
+
+def test_skip_rejects_unknown_check_names():
+    predict, data, sigma = _fitted_surrogate()
+    with pytest.raises(ValueError, match="speed.inferance"):
+        vc.check(predict, skip=["speed.inferance"], **data)

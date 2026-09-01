@@ -188,3 +188,16 @@ def test_markdown_collapses_newlines_in_name_and_summary():
     md = report.to_markdown()
     assert "\n## fake heading" not in md
     assert "line one ## fake heading" in md
+
+
+def test_action_line_rendered_in_every_format():
+    report = vc.Report()
+    report.add(
+        vc.CheckResult(
+            name="demo.warn", status=vc.Status.WARN, summary="drifting",
+            action="Check the held-out split was drawn from the training population.",
+        )
+    )
+    report.add(vc.CheckResult(name="demo.pass", status=vc.Status.PASS, summary="fine"))
+    for text in (str(report), report.to_markdown(), report.to_html()):
+        assert "Check the held-out split" in text
