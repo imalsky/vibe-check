@@ -151,3 +151,32 @@ def test_explicit_metadata_thresholds_are_used_verbatim():
     )
     assert cov.metrics["warn_frac"] == 0.5
     assert cov.metrics["fail_frac"] == 0.9
+
+
+def _wide_inputs(seed, scale=1.0):
+    # Field-shaped inputs with more features (6144) than training rows (400).
+    rng = np.random.default_rng(seed)
+    x_train = rng.normal(size=(400, 3, 32, 64))
+    x_test = scale * rng.normal(size=(100, 3, 32, 64))
+    return x_train, x_test
+
+
+def test_coverage_nearest_neighbour_mode_passes_on_iid_wide_inputs():
+    x_train, x_test = _wide_inputs(seed=20)
+    result = distribution.coverage(X_train=x_train, X_test=x_test)
+    assert result.status is vc.Status.PASS
+    assert "nearest" in result.summary
+    assert result.metrics["fail_frac"] < 1.0
+
+
+def test_coverage_nearest_neighbour_mode_fails_on_amplified_test_inputs():
+    x_train, x_test = _wide_inputs(seed=21, scale=5.0)
+    result = distribution.coverage(X_train=x_train, X_test=x_test)
+    assert result.status is vc.Status.FAIL
+    assert result.metrics["frac_test_out_of_domain"] > 0.9
+
+
+def test_drift_passes_on_iid_wide_inputs():
+    x_train, x_test = _wide_inputs(seed=22)
+    result = distribution.drift(X_train=x_train, X_test=x_test)
+    assert result.status is vc.Status.PASS
