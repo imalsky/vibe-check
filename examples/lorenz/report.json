@@ -1,0 +1,153 @@
+{
+  "overall": "warn",
+  "run": {
+    "vibecheck": "0.1.0",
+    "numpy": "2.5.2",
+    "timestamp": "2026-09-01T19:36:40Z",
+    "splits": {
+      "train": 5000,
+      "val": 1294,
+      "test": 1688
+    },
+    "input_shape": [
+      3
+    ],
+    "output_shape": [
+      18
+    ],
+    "y_pred_supplied": false
+  },
+  "checks": [
+    {
+      "name": "leakage.normalization",
+      "status": "pass",
+      "summary": "normalization statistics match the train-only statistics",
+      "action": "",
+      "metrics": {
+        "rel_distance_to_train_stats": 0.0,
+        "rel_distance_to_full_stats": 0.020158389213814867,
+        "rtol": 0.001
+      },
+      "details": ""
+    },
+    {
+      "name": "leakage.split_overlap",
+      "status": "pass",
+      "summary": "no duplicate or near-duplicate rows detected across splits",
+      "action": "",
+      "metrics": {
+        "exact_duplicate_rows": 0.0,
+        "near_duplicate_rows": 0.0,
+        "min_standardized_distance": 0.002892369755341309,
+        "atol": 0.001
+      },
+      "details": "- X_train vs X_val: 0 exact, 0 near-duplicate rows\n- X_train vs X_test: 0 exact, 0 near-duplicate rows\n- X_val vs X_test: 0 exact, 0 near-duplicate rows\n- note: splits over 3000 rows were subsampled"
+    },
+    {
+      "name": "distribution.coverage",
+      "status": "pass",
+      "summary": "0.0% of test points outside the training domain (within tolerance)",
+      "action": "",
+      "metrics": {
+        "frac_test_out_of_domain": 0.0,
+        "n_features_with_extrapolation": 0.0,
+        "max_feature_out_of_domain_frac": 0.0,
+        "max_excursion_in_feature_ranges": 0.0,
+        "warn_frac": 0.01,
+        "fail_frac": 0.1
+      },
+      "details": ""
+    },
+    {
+      "name": "distribution.drift",
+      "status": "warn",
+      "summary": "moderate marginal drift (max KS 0.12) vs X_val",
+      "action": "Check whether X_val was drawn from the same population as the training split; if the shift is intended, expect the coverage and error checks to move with it.",
+      "metrics": {
+        "max_ks_distance": 0.122217001545595,
+        "worst_feature_index": 0.0,
+        "mean_ks_distance": 0.07172106062492827,
+        "warn_ks": 0.1,
+        "fail_ks": 0.2
+      },
+      "details": "- train vs X_val: max KS 0.122 at feature 0\n- train vs X_test: max KS 0.080 at feature 0"
+    },
+    {
+      "name": "error.pointwise",
+      "status": "pass",
+      "summary": "RMSE 0.1565, skill 0.98",
+      "action": "",
+      "metrics": {
+        "rmse": 0.15648210152120268,
+        "mae": 0.10521979922209544,
+        "max_abs_error": 2.064803769338412,
+        "r2": 0.9998716779170688,
+        "skill_vs_mean_baseline": 0.9818238957311349,
+        "warn_skill": 0.5
+      },
+      "details": "Per-channel RMSE:\n- channel 0: 0.08028\n- channel 1: 0.1461\n- channel 2: 0.1473\n- channel 3: 0.0809\n- channel 4: 0.1656\n- channel 5: 0.1381\n- channel 6: 0.09924\n- channel 7: 0.182\n- channel 8: 0.1472\n- channel 9: 0.07958\n- channel 10: 0.1653\n- channel 11: 0.1545\n- channel 12: 0.1078\n- channel 13: 0.2006\n- channel 14: 0.1657\n- channel 15: 0.1214\n- channel 16: 0.2922\n- channel 17: 0.1912"
+    },
+    {
+      "name": "error.field",
+      "status": "skip",
+      "summary": "skipped: output is not a spatial field (field size 18); set metadata['error_field']['is_field'] = True to force it",
+      "action": "",
+      "metrics": {},
+      "details": ""
+    },
+    {
+      "name": "calibration.coverage",
+      "status": "warn",
+      "summary": "coverage gap 0.08 above the warn tolerance, intervals too wide",
+      "action": "Shrink the predictive std, or calibrate it on validation residuals; the intervals are wider than the errors need.",
+      "metrics": {
+        "empirical_coverage_1sigma": 0.7602356503422855,
+        "empirical_coverage_2sigma": 0.9576092680358084,
+        "empirical_coverage_3sigma": 0.9863744075829384,
+        "nominal_coverage_1sigma": 0.6826894921370859,
+        "nominal_coverage_2sigma": 0.9544997361036416,
+        "nominal_coverage_3sigma": 0.9973002039367398,
+        "max_abs_coverage_deviation": 0.07754615820519961,
+        "warn_tol": 0.07,
+        "fail_tol": 0.15
+      },
+      "details": ""
+    },
+    {
+      "name": "constraints.physical",
+      "status": "skip",
+      "summary": "skipped: need metadata['constraints'] and predictions (predict with X_test, or y_pred)",
+      "action": "",
+      "metrics": {},
+      "details": ""
+    },
+    {
+      "name": "export.roundtrip",
+      "status": "pass",
+      "summary": "exported model matches in-memory model (max abs diff 2.9e-06)",
+      "action": "",
+      "metrics": {
+        "max_abs_difference": 2.895944277270246e-06,
+        "max_rel_difference": 0.00038278654729542044,
+        "fraction_mismatched": 0.0,
+        "atol": 0.0001,
+        "rtol": 0.001
+      },
+      "details": ""
+    },
+    {
+      "name": "speed.inference",
+      "status": "pass",
+      "summary": "within budget: 688675 samples/s, 1.45e-06s/sample",
+      "action": "",
+      "metrics": {
+        "median_batch_seconds": 0.0024510840012226254,
+        "throughput_samples_per_s": 688674.8879916023,
+        "latency_per_sample_s": 1.4520639817669582e-06,
+        "n_samples": 1688.0,
+        "min_throughput": 10000.0
+      },
+      "details": ""
+    }
+  ]
+}

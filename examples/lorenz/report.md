@@ -2,6 +2,8 @@
 
 Overall: **WARN**
 
+vibecheck 0.1.0; numpy 2.5.2; 2026-09-01; rows: train 5000, val 1294, test 1688; input (3,), output (18,)
+
 | check | status | summary |
 | --- | --- | --- |
 | distribution.drift | WARN | moderate marginal drift (max KS 0.12) vs X_val |
@@ -11,7 +13,7 @@ Overall: **WARN**
 | distribution.coverage | PASS | 0.0% of test points outside the training domain (within tolerance) |
 | error.pointwise | PASS | RMSE 0.1565, skill 0.98 |
 | export.roundtrip | PASS | exported model matches in-memory model (max abs diff 2.9e-06) |
-| speed.inference | PASS | within budget: 647581 samples/s, 1.54e-06s/sample |
+| speed.inference | PASS | within budget: 688675 samples/s, 1.45e-06s/sample |
 | error.field | SKIP | skipped: output is not a spatial field (field size 18); set metadata['error_field']['is_field'] = True to force it |
 | constraints.physical | SKIP | skipped: need metadata['constraints'] and predictions (predict with X_test, or y_pred) |
 
@@ -49,6 +51,8 @@ no duplicate or near-duplicate rows detected across splits
 
 ## distribution.drift - WARN
 moderate marginal drift (max KS 0.12) vs X_val
+
+Next: Check whether X_val was drawn from the same population as the training split; if the shift is intended, expect the coverage and error checks to move with it.
 
 - `max_ks_distance`: 0.1222
 - `worst_feature_index`: 0
@@ -99,6 +103,8 @@ skipped: output is not a spatial field (field size 18); set metadata['error_fiel
 ## calibration.coverage - WARN
 coverage gap 0.08 above the warn tolerance, intervals too wide
 
+Next: Shrink the predictive std, or calibrate it on validation residuals; the intervals are wider than the errors need.
+
 - `empirical_coverage_1sigma`: 0.7602
 - `empirical_coverage_2sigma`: 0.9576
 - `empirical_coverage_3sigma`: 0.9864
@@ -124,10 +130,10 @@ exported model matches in-memory model (max abs diff 2.9e-06)
 - `rtol`: 0.001
 
 ## speed.inference - PASS
-within budget: 647581 samples/s, 1.54e-06s/sample
+within budget: 688675 samples/s, 1.45e-06s/sample
 
-- `median_batch_seconds`: 0.002607
-- `throughput_samples_per_s`: 6.476e+05
-- `latency_per_sample_s`: 1.544e-06
+- `median_batch_seconds`: 0.002451
+- `throughput_samples_per_s`: 6.887e+05
+- `latency_per_sample_s`: 1.452e-06
 - `n_samples`: 1688
 - `min_throughput`: 10000

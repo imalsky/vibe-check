@@ -2,11 +2,12 @@
 
 Three small surrogates, one per common shape of scientific ML model. Each
 directory has a self-contained `run.py` that generates its data, trains the
-surrogate, runs vibe-check, and writes `report.md` and `report.html` next to
-the script. The reports are committed. The data and trained weights are not;
-the scripts regenerate them from a fixed seed. Results are reproducible on a
-given machine. On other platforms the error metrics can differ in the last
-digits, and the timing numbers vary by machine.
+surrogate, runs vibe-check, and writes `report.md`, `report.html`, and
+`report.json` next to the script. The reports are committed. The data and
+trained weights are not; the scripts regenerate them from a fixed seed.
+Results are reproducible on a given machine. On other platforms the error
+metrics can differ in the last digits, and the timing numbers and the date
+line vary by run.
 
 ## Running
 

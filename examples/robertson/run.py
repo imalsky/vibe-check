@@ -127,8 +127,9 @@ def main():
     title = "vibe-check report: Robertson state-to-state MLP"
     report.to_markdown(str(HERE / "report.md"), title=title)
     report.to_html(str(HERE / "report.html"), title=title)
+    report.to_json(str(HERE / "report.json"))
     print(f"Robertson: overall {report.summary().value.upper()} "
-          f"over {len(report.results)} checks. Wrote report.md and report.html.")
+          f"over {len(report.results)} checks. Wrote report.md, report.html, report.json.")
 
 
 if __name__ == "__main__":

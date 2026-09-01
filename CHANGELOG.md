@@ -7,12 +7,14 @@ While the major version is 0 the public API may change.
 
 First functional release.
 
-- Core types: `Status`, `CheckResult`, `Report` (`to_markdown`, `to_html` with
-  embedded figures, `summary()` and `failed` for CI gating), and the `check`
-  orchestrator. `predict` is called once on `X_test` and shared by the
-  checks; it may return torch or jax arrays, or a `(mean, std)` pair. Saved
-  predictions can be passed as `y_pred` instead of `predict`. A check that
-  raises is recorded as ERROR. Unknown top-level `metadata` keys warn.
+- Core types: `Status`, `CheckResult` (with a one-sentence `action` on every
+  WARN and FAIL), `Report` (`to_markdown`, `to_html` with embedded figures,
+  `to_json`, a provenance `run` block, `summary()` and `failed` for CI
+  gating), and the `check` orchestrator. `predict` is called once on
+  `X_test` and shared by the checks; it may return torch or jax arrays, or a
+  `(mean, std)` pair. Saved predictions can be passed as `y_pred` instead of
+  `predict`, and `skip` leaves out checks by name. A check that raises is
+  recorded as ERROR. Unknown top-level `metadata` keys warn.
 - Ten checks: `leakage.normalization`, `leakage.split_overlap`,
   `distribution.coverage`, `distribution.drift`, `error.pointwise`,
   `error.field`, `calibration.coverage`, `constraints.physical`,

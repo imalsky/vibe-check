@@ -87,12 +87,13 @@ report = vc.check(
 print(report)
 report.to_markdown("report.md")
 report.to_html("report.html")
+report.to_json("report.json")
 ```
 
 The script prints one line per check (SKIP means the check did not get the
-inputs it needs, and the line names them), writes `report.md` and
-`report.html`, and draws the figure below; the plotting code is in the
-script and left out above. On the left, one test field
+inputs it needs, and the line names them), writes `report.md`,
+`report.html`, and `report.json`, and draws the figure below; the plotting
+code is in the script and left out above. On the left, one test field
 diffuses from `u(x, 0)` to `u(x, T)` and the surrogate lies over it. On the
 right, predicted against true across the whole test set.
 

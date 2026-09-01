@@ -19,12 +19,15 @@ table.overview a:hover{text-decoration:underline;}
 .check h2{font-size:1.15rem;margin:0.4rem 0 0.6rem;}
 .metrics{font-family:ui-monospace,monospace;font-size:0.9em;overflow-wrap:anywhere;}
 .details{white-space:pre-line;}
+.run{color:#57606a;font-size:0.9em;}
+.action{font-weight:600;}
 img{max-width:100%;height:auto;}
 </style>
 </head>
 <body>
 <h1>vibe-check report: Robertson state-to-state MLP</h1>
 <p>Overall: <span class="status st-warn">WARN</span></p>
+<p class="run">vibecheck 0.1.0; numpy 2.5.2; 2026-09-01; rows: train 4452, val 954, test 954; input (4,), output (3,)</p>
 <table class="overview">
 <tr><th>check</th><th>status</th><th>summary</th></tr>
 <tr><td><a href="#check-leakage-split-overlap">leakage.split_overlap</a></td><td><span class="status st-warn">WARN</span></td><td>1401 near-duplicate row(s) across splits (standardized distance &lt; 0.001)</td></tr>
@@ -34,7 +37,7 @@ img{max-width:100%;height:auto;}
 <tr><td><a href="#check-error-pointwise">error.pointwise</a></td><td><span class="status st-pass">PASS</span></td><td>RMSE 0.001481, skill 0.99</td></tr>
 <tr><td><a href="#check-constraints-physical">constraints.physical</a></td><td><span class="status st-pass">PASS</span></td><td>all declared physical constraints satisfied</td></tr>
 <tr><td><a href="#check-export-roundtrip">export.roundtrip</a></td><td><span class="status st-pass">PASS</span></td><td>exported model matches in-memory model (max abs diff 6.41e-08)</td></tr>
-<tr><td><a href="#check-speed-inference">speed.inference</a></td><td><span class="status st-pass">PASS</span></td><td>within budget: 1456395 samples/s, 6.87e-07s/sample</td></tr>
+<tr><td><a href="#check-speed-inference">speed.inference</a></td><td><span class="status st-pass">PASS</span></td><td>within budget: 1356638 samples/s, 7.37e-07s/sample</td></tr>
 <tr><td><a href="#check-error-field">error.field</a></td><td><span class="status st-skip">SKIP</span></td><td>skipped: output is not a spatial field (field size 3); set metadata[&#x27;error_field&#x27;][&#x27;is_field&#x27;] = True to force it</td></tr>
 <tr><td><a href="#check-calibration-coverage">calibration.coverage</a></td><td><span class="status st-skip">SKIP</span></td><td>skipped: no predicted uncertainty (return (mean, std) or set metadata[&#x27;predicted_std&#x27;])</td></tr>
 </table>
@@ -50,6 +53,7 @@ img{max-width:100%;height:auto;}
 <section class="check" id="check-leakage-split-overlap">
 <h2>leakage.split_overlap <span class="status st-warn">WARN</span></h2>
 <p>1401 near-duplicate row(s) across splits (standardized distance &lt; 0.001)</p>
+<p class="action">Next: Split by trajectory, run, or parameter set rather than by row, so neighbouring states do not straddle the splits.</p>
 <ul class="metrics">
 <li>exact_duplicate_rows: 0</li>
 <li>near_duplicate_rows: 1401</li>
@@ -77,6 +81,7 @@ img{max-width:100%;height:auto;}
 <section class="check" id="check-distribution-drift">
 <h2>distribution.drift <span class="status st-warn">WARN</span></h2>
 <p>moderate marginal drift (max KS 0.19) vs X_test</p>
+<p class="action">Next: Check whether X_test was drawn from the same population as the training split; if the shift is intended, expect the coverage and error checks to move with it.</p>
 <ul class="metrics">
 <li>max_ks_distance: 0.1916</li>
 <li>worst_feature_index: 2</li>
@@ -139,11 +144,11 @@ img{max-width:100%;height:auto;}
 </section>
 <section class="check" id="check-speed-inference">
 <h2>speed.inference <span class="status st-pass">PASS</span></h2>
-<p>within budget: 1456395 samples/s, 6.87e-07s/sample</p>
+<p>within budget: 1356638 samples/s, 7.37e-07s/sample</p>
 <ul class="metrics">
-<li>median_batch_seconds: 0.000655</li>
-<li>throughput_samples_per_s: 1.456e+06</li>
-<li>latency_per_sample_s: 6.866e-07</li>
+<li>median_batch_seconds: 0.0007032</li>
+<li>throughput_samples_per_s: 1.357e+06</li>
+<li>latency_per_sample_s: 7.371e-07</li>
 <li>n_samples: 954</li>
 <li>min_throughput: 10000</li>
 </ul>

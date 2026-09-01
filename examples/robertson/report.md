@@ -2,6 +2,8 @@
 
 Overall: **WARN**
 
+vibecheck 0.1.0; numpy 2.5.2; 2026-09-01; rows: train 4452, val 954, test 954; input (4,), output (3,)
+
 | check | status | summary |
 | --- | --- | --- |
 | leakage.split_overlap | WARN | 1401 near-duplicate row(s) across splits (standardized distance < 0.001) |
@@ -11,7 +13,7 @@ Overall: **WARN**
 | error.pointwise | PASS | RMSE 0.001481, skill 0.99 |
 | constraints.physical | PASS | all declared physical constraints satisfied |
 | export.roundtrip | PASS | exported model matches in-memory model (max abs diff 6.41e-08) |
-| speed.inference | PASS | within budget: 1456395 samples/s, 6.87e-07s/sample |
+| speed.inference | PASS | within budget: 1356638 samples/s, 7.37e-07s/sample |
 | error.field | SKIP | skipped: output is not a spatial field (field size 3); set metadata['error_field']['is_field'] = True to force it |
 | calibration.coverage | SKIP | skipped: no predicted uncertainty (return (mean, std) or set metadata['predicted_std']) |
 
@@ -24,6 +26,8 @@ normalization statistics match the train-only statistics
 
 ## leakage.split_overlap - WARN
 1401 near-duplicate row(s) across splits (standardized distance < 0.001)
+
+Next: Split by trajectory, run, or parameter set rather than by row, so neighbouring states do not straddle the splits.
 
 - `exact_duplicate_rows`: 0
 - `near_duplicate_rows`: 1401
@@ -49,6 +53,8 @@ normalization statistics match the train-only statistics
 
 ## distribution.drift - WARN
 moderate marginal drift (max KS 0.19) vs X_test
+
+Next: Check whether X_test was drawn from the same population as the training split; if the shift is intended, expect the coverage and error checks to move with it.
 
 - `max_ks_distance`: 0.1916
 - `worst_feature_index`: 2
@@ -104,10 +110,10 @@ exported model matches in-memory model (max abs diff 6.41e-08)
 - `rtol`: 0.001
 
 ## speed.inference - PASS
-within budget: 1456395 samples/s, 6.87e-07s/sample
+within budget: 1356638 samples/s, 7.37e-07s/sample
 
-- `median_batch_seconds`: 0.000655
-- `throughput_samples_per_s`: 1.456e+06
-- `latency_per_sample_s`: 6.866e-07
+- `median_batch_seconds`: 0.0007032
+- `throughput_samples_per_s`: 1.357e+06
+- `latency_per_sample_s`: 7.371e-07
 - `n_samples`: 954
 - `min_throughput`: 10000

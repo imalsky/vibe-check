@@ -2,7 +2,8 @@
 
     python examples/quickstart.py
 
-Writes report.md, report.html, and quickstart.png to the current directory.
+Writes report.md, report.html, report.json, and quickstart.png to the current
+directory.
 """
 
 import pathlib
@@ -58,6 +59,7 @@ report = vc.check(
 print(report)
 report.to_markdown("report.md")
 report.to_html("report.html")
+report.to_json("report.json")
 
 ut_pred = predict(u0_test)
 fig, (ax_field, ax_scatter) = plt.subplots(1, 2, figsize=(9, 4.5))

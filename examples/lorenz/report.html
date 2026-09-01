@@ -19,12 +19,15 @@ table.overview a:hover{text-decoration:underline;}
 .check h2{font-size:1.15rem;margin:0.4rem 0 0.6rem;}
 .metrics{font-family:ui-monospace,monospace;font-size:0.9em;overflow-wrap:anywhere;}
 .details{white-space:pre-line;}
+.run{color:#57606a;font-size:0.9em;}
+.action{font-weight:600;}
 img{max-width:100%;height:auto;}
 </style>
 </head>
 <body>
 <h1>vibe-check report: Lorenz trajectory MLP</h1>
 <p>Overall: <span class="status st-warn">WARN</span></p>
+<p class="run">vibecheck 0.1.0; numpy 2.5.2; 2026-09-01; rows: train 5000, val 1294, test 1688; input (3,), output (18,)</p>
 <table class="overview">
 <tr><th>check</th><th>status</th><th>summary</th></tr>
 <tr><td><a href="#check-distribution-drift">distribution.drift</a></td><td><span class="status st-warn">WARN</span></td><td>moderate marginal drift (max KS 0.12) vs X_val</td></tr>
@@ -34,7 +37,7 @@ img{max-width:100%;height:auto;}
 <tr><td><a href="#check-distribution-coverage">distribution.coverage</a></td><td><span class="status st-pass">PASS</span></td><td>0.0% of test points outside the training domain (within tolerance)</td></tr>
 <tr><td><a href="#check-error-pointwise">error.pointwise</a></td><td><span class="status st-pass">PASS</span></td><td>RMSE 0.1565, skill 0.98</td></tr>
 <tr><td><a href="#check-export-roundtrip">export.roundtrip</a></td><td><span class="status st-pass">PASS</span></td><td>exported model matches in-memory model (max abs diff 2.9e-06)</td></tr>
-<tr><td><a href="#check-speed-inference">speed.inference</a></td><td><span class="status st-pass">PASS</span></td><td>within budget: 647581 samples/s, 1.54e-06s/sample</td></tr>
+<tr><td><a href="#check-speed-inference">speed.inference</a></td><td><span class="status st-pass">PASS</span></td><td>within budget: 688675 samples/s, 1.45e-06s/sample</td></tr>
 <tr><td><a href="#check-error-field">error.field</a></td><td><span class="status st-skip">SKIP</span></td><td>skipped: output is not a spatial field (field size 18); set metadata[&#x27;error_field&#x27;][&#x27;is_field&#x27;] = True to force it</td></tr>
 <tr><td><a href="#check-constraints-physical">constraints.physical</a></td><td><span class="status st-skip">SKIP</span></td><td>skipped: need metadata[&#x27;constraints&#x27;] and predictions (predict with X_test, or y_pred)</td></tr>
 </table>
@@ -77,6 +80,7 @@ img{max-width:100%;height:auto;}
 <section class="check" id="check-distribution-drift">
 <h2>distribution.drift <span class="status st-warn">WARN</span></h2>
 <p>moderate marginal drift (max KS 0.12) vs X_val</p>
+<p class="action">Next: Check whether X_val was drawn from the same population as the training split; if the shift is intended, expect the coverage and error checks to move with it.</p>
 <ul class="metrics">
 <li>max_ks_distance: 0.1222</li>
 <li>worst_feature_index: 0</li>
@@ -129,6 +133,7 @@ img{max-width:100%;height:auto;}
 <section class="check" id="check-calibration-coverage">
 <h2>calibration.coverage <span class="status st-warn">WARN</span></h2>
 <p>coverage gap 0.08 above the warn tolerance, intervals too wide</p>
+<p class="action">Next: Shrink the predictive std, or calibrate it on validation residuals; the intervals are wider than the errors need.</p>
 <ul class="metrics">
 <li>empirical_coverage_1sigma: 0.7602</li>
 <li>empirical_coverage_2sigma: 0.9576</li>
@@ -159,11 +164,11 @@ img{max-width:100%;height:auto;}
 </section>
 <section class="check" id="check-speed-inference">
 <h2>speed.inference <span class="status st-pass">PASS</span></h2>
-<p>within budget: 647581 samples/s, 1.54e-06s/sample</p>
+<p>within budget: 688675 samples/s, 1.45e-06s/sample</p>
 <ul class="metrics">
-<li>median_batch_seconds: 0.002607</li>
-<li>throughput_samples_per_s: 6.476e+05</li>
-<li>latency_per_sample_s: 1.544e-06</li>
+<li>median_batch_seconds: 0.002451</li>
+<li>throughput_samples_per_s: 6.887e+05</li>
+<li>latency_per_sample_s: 1.452e-06</li>
 <li>n_samples: 1688</li>
 <li>min_throughput: 10000</li>
 </ul>

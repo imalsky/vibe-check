@@ -19,12 +19,15 @@ table.overview a:hover{text-decoration:underline;}
 .check h2{font-size:1.15rem;margin:0.4rem 0 0.6rem;}
 .metrics{font-family:ui-monospace,monospace;font-size:0.9em;overflow-wrap:anywhere;}
 .details{white-space:pre-line;}
+.run{color:#57606a;font-size:0.9em;}
+.action{font-weight:600;}
 img{max-width:100%;height:auto;}
 </style>
 </head>
 <body>
 <h1>vibe-check report: FNO on 1-D Burgers</h1>
 <p>Overall: <span class="status st-warn">WARN</span></p>
+<p class="run">vibecheck 0.1.0; numpy 2.5.2; 2026-09-01; rows: train 700, val 150, test 150; input (64,), output (64,)</p>
 <table class="overview">
 <tr><th>check</th><th>status</th><th>summary</th></tr>
 <tr><td><a href="#check-calibration-coverage">calibration.coverage</a></td><td><span class="status st-warn">WARN</span></td><td>coverage gap 0.09 above the warn tolerance, intervals too wide</td></tr>
@@ -35,7 +38,7 @@ img{max-width:100%;height:auto;}
 <tr><td><a href="#check-error-pointwise">error.pointwise</a></td><td><span class="status st-pass">PASS</span></td><td>RMSE 0.001574, skill 0.99</td></tr>
 <tr><td><a href="#check-error-field">error.field</a></td><td><span class="status st-pass">PASS</span></td><td>mean field error 0.6%, skill 0.99</td></tr>
 <tr><td><a href="#check-export-roundtrip">export.roundtrip</a></td><td><span class="status st-pass">PASS</span></td><td>exported model matches in-memory model (max abs diff 0)</td></tr>
-<tr><td><a href="#check-speed-inference">speed.inference</a></td><td><span class="status st-pass">PASS</span></td><td>within budget: 4644 samples/s, 0.000215s/sample</td></tr>
+<tr><td><a href="#check-speed-inference">speed.inference</a></td><td><span class="status st-pass">PASS</span></td><td>within budget: 4486 samples/s, 0.000223s/sample</td></tr>
 <tr><td><a href="#check-constraints-physical">constraints.physical</a></td><td><span class="status st-skip">SKIP</span></td><td>skipped: need metadata[&#x27;constraints&#x27;] and predictions (predict with X_test, or y_pred)</td></tr>
 </table>
 <section class="check" id="check-leakage-normalization">
@@ -119,6 +122,7 @@ img{max-width:100%;height:auto;}
 <section class="check" id="check-calibration-coverage">
 <h2>calibration.coverage <span class="status st-warn">WARN</span></h2>
 <p>coverage gap 0.09 above the warn tolerance, intervals too wide</p>
+<p class="action">Next: Shrink the predictive std, or calibrate it on validation residuals; the intervals are wider than the errors need.</p>
 <ul class="metrics">
 <li>empirical_coverage_1sigma: 0.775</li>
 <li>empirical_coverage_2sigma: 0.9382</li>
@@ -149,11 +153,11 @@ img{max-width:100%;height:auto;}
 </section>
 <section class="check" id="check-speed-inference">
 <h2>speed.inference <span class="status st-pass">PASS</span></h2>
-<p>within budget: 4644 samples/s, 0.000215s/sample</p>
+<p>within budget: 4486 samples/s, 0.000223s/sample</p>
 <ul class="metrics">
-<li>median_batch_seconds: 0.0323</li>
-<li>throughput_samples_per_s: 4644</li>
-<li>latency_per_sample_s: 0.0002153</li>
+<li>median_batch_seconds: 0.03344</li>
+<li>throughput_samples_per_s: 4486</li>
+<li>latency_per_sample_s: 0.0002229</li>
 <li>n_samples: 150</li>
 <li>min_throughput: 100</li>
 </ul>

@@ -60,12 +60,16 @@ these two keys the corresponding checks report SKIP.
 `print(report)` lists one line per check. `to_markdown` writes the same
 listing with every metric. `to_html` writes a single self-contained page and,
 with `metadata["make_figures"] = True` and the `viz` extra installed, embeds
-the figures.
+the figures. `to_json` writes the statuses, metrics, and actions as JSON for
+a CI job or a model card. Every format opens with a provenance line: the
+vibe-check and numpy versions, the date, the split sizes, and the input and
+output shapes.
 
 ## Reading the report
 
-Each check returns a `CheckResult` with a `status`, a one-line `summary`, and
-a `metrics` dict. The statuses:
+Each check returns a `CheckResult` with a `status`, a one-line `summary`, a
+`metrics` dict, and, for WARN and FAIL, a one-sentence `action` saying what
+to do about it. The statuses:
 
 - `PASS`: the check ran and the model met it.
 - `WARN`: worth a look, not necessarily wrong.
@@ -84,6 +88,43 @@ if report.failed:
 SKIP is not a pass. A report where every check skipped, because the arrays
 or metadata were missing, is not a green build; in CI, also assert that the
 checks you rely on did not SKIP.
+
+## Running in CI
+
+A pytest test that fails the build on FAIL or ERROR, refuses a silently
+skipped check, and leaves the reports behind as artifacts:
+
+```python
+import vibecheck as vc
+
+def test_surrogate_is_reliable():
+    report = vc.check(predict, X_train=..., y_train=..., X_test=..., y_test=...,
+                      metadata=metadata, skip=["speed.inference"])
+    report.to_json("report.json")
+    report.to_html("report.html")
+    skipped = [r.name for r in report.results if r.status is vc.Status.SKIP]
+    assert "error.pointwise" not in skipped
+    assert not report.failed, "\n" + str(report)
+```
+
+`skip` leaves out checks by name; the speed check is the usual one to drop
+on a shared runner, where timings mean little. In GitHub Actions, upload the
+two files so a reviewer can read them without rerunning:
+
+```yaml
+- run: pytest tests/test_surrogate.py
+- uses: actions/upload-artifact@v4
+  if: always()
+  with:
+    name: vibe-check-report
+    path: |
+      report.json
+      report.html
+```
+
+If the model needs a GPU or a framework the runner does not have, save the
+test-set predictions once and pass them as `y_pred`; the checks that need
+the model to run (export, speed) report SKIP and the rest run from numpy.
 
 ## Turning on more checks
 
@@ -116,8 +157,9 @@ The full list of keys, per check, is the metadata table in
 ## Thresholds
 
 Each check reads its thresholds from `metadata`, for example
-`metadata["drift"] = {"warn_ks": 0.15, "fail_ks": 0.3}`. To leave a check
-out, do not provide its inputs; it reports SKIP.
+`metadata["drift"] = {"warn_ks": 0.15, "fail_ks": 0.3}`, and records the
+thresholds it used in its `metrics`. To leave a check out, name it in
+`skip`; a check whose inputs are missing reports SKIP on its own.
 
 ## Next steps
 

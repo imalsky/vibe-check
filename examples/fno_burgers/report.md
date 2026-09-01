@@ -2,6 +2,8 @@
 
 Overall: **WARN**
 
+vibecheck 0.1.0; numpy 2.5.2; 2026-09-01; rows: train 700, val 150, test 150; input (64,), output (64,)
+
 | check | status | summary |
 | --- | --- | --- |
 | calibration.coverage | WARN | coverage gap 0.09 above the warn tolerance, intervals too wide |
@@ -12,7 +14,7 @@ Overall: **WARN**
 | error.pointwise | PASS | RMSE 0.001574, skill 0.99 |
 | error.field | PASS | mean field error 0.6%, skill 0.99 |
 | export.roundtrip | PASS | exported model matches in-memory model (max abs diff 0) |
-| speed.inference | PASS | within budget: 4644 samples/s, 0.000215s/sample |
+| speed.inference | PASS | within budget: 4486 samples/s, 0.000223s/sample |
 | constraints.physical | SKIP | skipped: need metadata['constraints'] and predictions (predict with X_test, or y_pred) |
 
 ## leakage.normalization - PASS
@@ -88,6 +90,8 @@ mean field error 0.6%, skill 0.99
 ## calibration.coverage - WARN
 coverage gap 0.09 above the warn tolerance, intervals too wide
 
+Next: Shrink the predictive std, or calibrate it on validation residuals; the intervals are wider than the errors need.
+
 - `empirical_coverage_1sigma`: 0.775
 - `empirical_coverage_2sigma`: 0.9382
 - `empirical_coverage_3sigma`: 0.978
@@ -113,10 +117,10 @@ exported model matches in-memory model (max abs diff 0)
 - `rtol`: 0.001
 
 ## speed.inference - PASS
-within budget: 4644 samples/s, 0.000215s/sample
+within budget: 4486 samples/s, 0.000223s/sample
 
-- `median_batch_seconds`: 0.0323
-- `throughput_samples_per_s`: 4644
-- `latency_per_sample_s`: 0.0002153
+- `median_batch_seconds`: 0.03344
+- `throughput_samples_per_s`: 4486
+- `latency_per_sample_s`: 0.0002229
 - `n_samples`: 150
 - `min_throughput`: 100

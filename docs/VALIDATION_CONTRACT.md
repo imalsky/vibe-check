@@ -47,6 +47,7 @@ Every check returns a `CheckResult`:
 - `figures: list[Figure]`: optional matplotlib figures (only if `viz` used).
 - `details: str`: optional longer explanation, plain text; line breaks are
   kept.
+- `action: str`: for WARN and FAIL, one sentence on what to do about it.
 
 ## Report
 
@@ -54,11 +55,22 @@ A `Report` aggregates `CheckResult`s and renders them:
 
 - `report.to_markdown(path)`: text report, no heavy deps.
 - `report.to_html(path)`: self-contained HTML with embedded figures (`viz`).
+- `report.to_json(path)`: overall status, the run block, and every check's
+  status, summary, action, metrics, and details. Figures are dropped and
+  non-finite metrics become null.
 - `report.summary()`: the worst status across checks; `report.failed` is
   True when it is FAIL or ERROR, for CI gating.
+- `report.run`: provenance recorded by `check`: vibe-check and numpy
+  versions, a UTC timestamp, split sizes, input and output shapes, and
+  whether saved predictions were used. Rendered as one line under the title
+  in every format.
 
-Both renderers accept an optional `title` keyword, so a report can name the
-surrogate it describes. `print(report)` gives a short, per-check listing.
+The markdown and HTML renderers accept an optional `title` keyword, so a
+report can name the surrogate it describes. `print(report)` gives a short,
+per-check listing.
+
+`check(..., skip=[...])` leaves out checks by name; an unknown name raises
+`ValueError`.
 
 ## The core checks
 
