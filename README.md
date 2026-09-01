@@ -7,8 +7,8 @@ usually judged by its average test error. That number can hide problems: the
 model may be extrapolating outside its training data, the preprocessing may
 have leaked test data, or the outputs may break a physical constraint.
 vibe-check takes a `predict` function (or saved predictions) and your data
-splits, runs ten checks, and writes a report that someone who did not train
-the model can read.
+splits, runs eleven checks, and writes a report that someone who did not
+train the model can read.
 
 This work is supported by the US Research Software Sustainability Institute
 (URSSI) via grant G-2022-19347 from the Sloan Foundation.
@@ -108,7 +108,8 @@ right, predicted against true across the whole test set.
 | `distribution.coverage` | test inputs outside the training domain |
 | `distribution.drift` | drift between the train, validation, and test marginals |
 | `error.pointwise` | RMSE, skill, predicted vs true, residuals, per-channel error |
-| `error.field` | true, predicted, and percent-error maps for spatial fields |
+| `error.field` | true, predicted, and percent-error maps for spatial fields, and error by wavenumber band |
+| `error.by_input` | where in input space the error concentrates: the worst quantile bin against the rest |
 | `calibration.coverage` | stated uncertainty vs observed coverage of 1, 2, and 3 sigma intervals |
 | `constraints.physical` | conservation, positivity, monotonicity, symmetry, bounds |
 | `export.roundtrip` | whether an exported model reproduces the in-memory one |
@@ -125,18 +126,44 @@ of scientific ML model:
   states ([report](examples/lorenz/report.md)).
 - `examples/fno_burgers`: a Fourier neural operator on 1-D Burgers, a
   spatial-field model ([report](examples/fno_burgers/report.md)).
+- `examples/darcy_2d`: a 2-D Fourier neural operator on Darcy flow, a
+  2-D field model with a positivity constraint
+  ([report](examples/darcy_2d/report.md)).
 
-`examples/README.md` says how to run them.
+`examples/README.md` says how to run them. The Darcy report's worst test
+sample, as `error.field` draws it: true field, predicted field, and percent
+error.
+
+![True, predicted, and percent-error maps for the worst Darcy test sample](docs/figures/darcy.png)
 
 ## Documentation
 
 - [`docs/TUTORIAL.md`](docs/TUTORIAL.md): from a trained model to a report,
-  and how to turn on more checks.
+  how to turn on more checks, and how to gate CI.
+- [`docs/RECIPES.md`](docs/RECIPES.md): wrapping PyTorch, JAX, scikit-learn,
+  and ONNX models as `predict`, field-shaped arrays, and running from saved
+  predictions.
 - [`docs/VALIDATION_CONTRACT.md`](docs/VALIDATION_CONTRACT.md): the interface
   every check follows and the `metadata` keys each one reads.
 - [`docs/CASE_STUDY_normalization_leakage.md`](docs/CASE_STUDY_normalization_leakage.md):
   how a scaler fit on the full dataset inflates test accuracy, with a runnable
   demo.
+- [`docs/RELEASING.md`](docs/RELEASING.md): the release checklist.
+
+## Related tools
+
+[deepchecks](https://github.com/deepchecks/deepchecks) and
+[Evidently](https://github.com/evidentlyai/evidently) test tabular data and
+models in pandas. [uncertainty-toolbox](https://github.com/uncertainty-toolbox/uncertainty-toolbox)
+scores predictive uncertainty and [MAPIE](https://github.com/scikit-learn-contrib/MAPIE)
+builds conformal intervals. [PDEBench](https://github.com/pdebench/PDEBench)
+and [The Well](https://github.com/PolymathicAI/the_well) benchmark PDE
+surrogates on their own datasets, and
+[diagnostics_for_physics](https://github.com/lennonshikhman/diagnostics_for_physics)
+audits the physical structure of learned PDE time-steppers. None of them
+takes a bare `predict` function with numpy splits and reports leakage,
+coverage, calibration, constraints, export, and speed together; that is
+the gap vibe-check fills.
 
 ## Status
 

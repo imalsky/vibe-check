@@ -1,0 +1,192 @@
+{
+  "overall": "pass",
+  "run": {
+    "vibecheck": "0.1.0",
+    "numpy": "2.5.2",
+    "timestamp": "2026-09-01T19:53:19Z",
+    "splits": {
+      "train": 400,
+      "val": 100,
+      "test": 100
+    },
+    "input_shape": [
+      32,
+      32
+    ],
+    "output_shape": [
+      32,
+      32
+    ],
+    "y_pred_supplied": false
+  },
+  "checks": [
+    {
+      "name": "leakage.normalization",
+      "status": "pass",
+      "summary": "normalization statistics match the train-only statistics",
+      "action": "",
+      "metrics": {
+        "rel_distance_to_train_stats": 0.0,
+        "rel_distance_to_full_stats": 0.021862112490803828,
+        "rtol": 0.001
+      },
+      "details": ""
+    },
+    {
+      "name": "leakage.split_overlap",
+      "status": "pass",
+      "summary": "no duplicate or near-duplicate rows detected across splits",
+      "action": "",
+      "metrics": {
+        "exact_duplicate_rows": 0.0,
+        "near_duplicate_rows": 0.0,
+        "min_standardized_distance": 0.5529305585659056,
+        "atol": 0.001
+      },
+      "details": "- X_train vs X_val: 0 exact, 0 near-duplicate rows\n- X_train vs X_test: 0 exact, 0 near-duplicate rows\n- X_val vs X_test: 0 exact, 0 near-duplicate rows"
+    },
+    {
+      "name": "distribution.coverage",
+      "status": "pass",
+      "summary": "nearest-neighbour mode: 0.0% of test points beyond the training set's 99th-percentile neighbour distance (within tolerance)",
+      "action": "",
+      "metrics": {
+        "frac_test_out_of_domain": 0.0,
+        "nn_distance_p99_train": 34.82982288061341,
+        "nn_distance_median_test": 27.689771980726594,
+        "warn_frac": 0.05,
+        "fail_frac": 0.2
+      },
+      "details": "Nearest-neighbour mode: 1024 features for 400 training rows, so the per-feature envelope is not informative. A test point is out of domain when its distance to the nearest training point exceeds the 99th percentile of the training points' own nearest-neighbour distances."
+    },
+    {
+      "name": "distribution.drift",
+      "status": "pass",
+      "summary": "train and held-out marginals are close (max KS 0.20)",
+      "action": "",
+      "metrics": {
+        "max_ks_distance": 0.2,
+        "worst_feature_index": 452.0,
+        "mean_ks_distance": 0.088680419921875,
+        "warn_ks": 0.301375744141984,
+        "fail_ks": 0.602751488283968
+      },
+      "details": "- train vs X_val: max KS 0.175 at feature 331\n- train vs X_test: max KS 0.200 at feature 452"
+    },
+    {
+      "name": "error.pointwise",
+      "status": "pass",
+      "summary": "RMSE 0.0007598, skill 0.88",
+      "action": "",
+      "metrics": {
+        "rmse": 0.0007597784674295698,
+        "mae": 0.0005627275145238013,
+        "max_abs_error": 0.0067049022430221775,
+        "r2": 0.998674525968125,
+        "skill_vs_mean_baseline": 0.8767557468980013,
+        "warn_skill": 0.5
+      },
+      "details": ""
+    },
+    {
+      "name": "error.field",
+      "status": "pass",
+      "summary": "mean field error 1.5%, skill 0.88",
+      "action": "",
+      "metrics": {
+        "field_rmse": 0.0007597784674295698,
+        "mean_abs_percent_error": 1.5401058025663568,
+        "max_abs_percent_error": 3.5046012594804736,
+        "worst_sample_index": 0.0,
+        "skill_vs_mean_field": 0.8767557468980013,
+        "warn_pct": 5.0,
+        "fail_pct": 20.0,
+        "warn_high_band": 0.5,
+        "min_band_share": 0.0001,
+        "spectral_rel_error_low": 0.01737224038346585,
+        "spectral_rel_error_mid": 0.39189681096270595,
+        "spectral_rel_error_high": 2.771636732389457,
+        "spectral_energy_share_low": 0.9998368350357925,
+        "spectral_energy_share_mid": 0.00016302655875220442,
+        "spectral_energy_share_high": 1.3840545511197062e-07
+      },
+      "details": "Wavenumber bands, low to high: share of true energy 1, 0.00016, 1.4e-07; relative error 0.017, 0.39, 2.8"
+    },
+    {
+      "name": "error.by_input",
+      "status": "pass",
+      "summary": "error is spread evenly across the inputs (worst bin 1.3x the rest, overall RMSE 0.00076)",
+      "action": "",
+      "metrics": {
+        "overall_rmse": 0.0007597784674295698,
+        "worst_bin_rmse": 0.000927453832724547,
+        "rest_rmse": 0.0007117137742823087,
+        "worst_ratio": 1.3031275580689587,
+        "worst_feature_index": 3.0,
+        "worst_bin_low": 4.113295089133009,
+        "worst_bin_high": 6.516417446519684,
+        "n_bins": 5.0,
+        "warn_ratio": 2.0,
+        "fail_ratio": 3.0
+      },
+      "details": "Inputs have 1024 features for 100 rows, so the error is binned by four per-sample summaries (mean, std, min, max) instead.\n- input mean: worst bin [1.14, 1.16], RMSE 0.000868, 1.2x the rest\n- input std: worst bin [0.619, 0.776], RMSE 0.000905, 1.3x the rest\n- input min: worst bin [0.295, 0.319], RMSE 0.000847, 1.2x the rest\n- input max: worst bin [4.11, 6.52], RMSE 0.000927, 1.3x the rest"
+    },
+    {
+      "name": "calibration.coverage",
+      "status": "pass",
+      "summary": "stated uncertainty is well calibrated (coverage gap 0.02)",
+      "action": "",
+      "metrics": {
+        "empirical_coverage_1sigma": 0.7026953125,
+        "empirical_coverage_2sigma": 0.9468359375,
+        "empirical_coverage_3sigma": 0.9923046875,
+        "nominal_coverage_1sigma": 0.6826894921370859,
+        "nominal_coverage_2sigma": 0.9544997361036416,
+        "nominal_coverage_3sigma": 0.9973002039367398,
+        "max_abs_coverage_deviation": 0.020005820362914095,
+        "warn_tol": 0.07,
+        "fail_tol": 0.15
+      },
+      "details": ""
+    },
+    {
+      "name": "constraints.physical",
+      "status": "pass",
+      "summary": "all declared physical constraints satisfied",
+      "action": "",
+      "metrics": {
+        "constraint_pressure_nonneg_violation_fraction": 0.0,
+        "max_violation_fraction": 0.0
+      },
+      "details": "- pressure_nonneg: 0/102400 violations (fraction 0, max magnitude 0)"
+    },
+    {
+      "name": "export.roundtrip",
+      "status": "pass",
+      "summary": "exported model matches in-memory model (max abs diff 0)",
+      "action": "",
+      "metrics": {
+        "max_abs_difference": 0.0,
+        "max_rel_difference": 0.0,
+        "fraction_mismatched": 0.0,
+        "atol": 0.0001,
+        "rtol": 0.001
+      },
+      "details": ""
+    },
+    {
+      "name": "speed.inference",
+      "status": "pass",
+      "summary": "within budget: 781 samples/s, 0.00128s/sample",
+      "action": "",
+      "metrics": {
+        "median_batch_seconds": 0.12799062501289882,
+        "throughput_samples_per_s": 781.3072245715033,
+        "latency_per_sample_s": 0.0012799062501289882,
+        "n_samples": 100.0,
+        "min_throughput": 100.0
+      },
+      "details": ""
+    }
+  ]
+}

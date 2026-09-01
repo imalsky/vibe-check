@@ -20,8 +20,8 @@ pip install -r examples/robertson/requirements.txt
 python examples/robertson/run.py
 ```
 
-The same pattern applies to `examples/lorenz` and `examples/fno_burgers` (the
-FNO example needs PyTorch).
+The same pattern applies to `examples/lorenz`, `examples/fno_burgers`, and
+`examples/darcy_2d` (the two FNO examples need PyTorch).
 
 Report figures use the matplotlib style in `examples/science.mplstyle`. Each
 script applies it near the top; remove those lines to use your own defaults.
@@ -35,7 +35,9 @@ correct hold-out for sequential data. The example exercises the
 normalization, mass-conservation, and positivity checks. The export
 round-trip is simulated by passing the inputs through float32. Committed
 report: overall WARN (skill 0.99). It flags near-duplicate states across the
-trajectory splits and moderate drift (max KS 0.19, under the 0.2 fail line).
+trajectory splits, moderate drift (max KS 0.19, under the 0.2 fail line),
+and error that concentrates at the largest time steps: `error.by_input`
+finds the top bin of log step size at 2.3 times the RMSE of the rest.
 
 ## lorenz: ordered-output trajectory emulator
 
@@ -50,7 +52,24 @@ and moderate drift between trajectory segments (max KS 0.12).
 
 A Fourier neural operator that learns the 1-D viscous Burgers solution
 operator (initial condition to solution at a fixed time). The output is a
-spatial field, so this example exercises the field-level error maps
-(`error.field`) and a TorchScript export round-trip (traced vs eager model).
-Committed report: overall WARN (0.6% mean field error, skill 0.99, with a
-calibration warning).
+spatial field, so this example exercises the field-level error maps and
+wavenumber bands (`error.field`) and a TorchScript export round-trip (traced
+vs eager model). Committed report: overall WARN (0.6% mean field error,
+skill 0.99, with a calibration warning). The diffused solution has almost no
+energy in the top third of wavenumbers, so the band's relative error is
+large but carries no verdict; the report says so.
+
+## darcy_2d: 2-D spatial-field emulator
+
+Darcy flow on a 32 x 32 grid: a finite-difference solve of
+`-div(a grad u) = 1` with `u = 0` on the boundary for smooth log-normal
+permeability fields `a`, and a 2-D FNO that maps `a` to `u`. Both input and
+output are 2-D fields, so this example exercises the true / predicted /
+percent-error maps and the spectrum panel of `error.field`, the
+nearest-neighbour mode of `distribution.coverage` (1024 grid points for
+400 training fields), `error.by_input` on per-sample input summaries, and a
+positivity constraint, since the pressure is positive by the maximum
+principle. The README figure is this report's worst-sample panel. Committed
+report: overall PASS (skill 0.88, mean field error 1.5%, calibration gap
+0.02, no positivity violations). Training takes about a minute on a laptop
+CPU.
