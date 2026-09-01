@@ -58,3 +58,10 @@ def test_unknown_metadata_key_warns():
         warnings.simplefilter("error")
         vc.check(predict=predict, X_test=np.zeros((4, 2)), metadata={"make_figures": False})
 
+
+
+def test_report_failed_covers_fail_and_error():
+    assert _report_with(vc.Status.PASS, vc.Status.WARN).failed is False
+    assert _report_with(vc.Status.SKIP).failed is False
+    assert _report_with(vc.Status.PASS, vc.Status.FAIL).failed is True
+    assert _report_with(vc.Status.PASS, vc.Status.ERROR).failed is True

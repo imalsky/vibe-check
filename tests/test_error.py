@@ -153,3 +153,13 @@ def test_pointwise_warn_on_constant_target():
     assert result.status is vc.Status.WARN
     assert "skill undefined" in result.summary
 
+
+
+def test_pointwise_per_channel_table_uses_channel_axis_for_fields():
+    rng = np.random.default_rng(11)
+    y = rng.normal(size=(20, 3, 8, 8))  # (n, channels, H, W)
+    y_hat = y.copy()
+    y_hat[:, 2] += 1.0  # channel 2 carries all the error
+    result = error.pointwise(X_test=np.zeros((20, 1)), y_test=y, predict=lambda xx: y_hat)
+    assert "channel 2: 1" in result.details
+    assert "channel 3" not in result.details

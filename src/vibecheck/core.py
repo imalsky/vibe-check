@@ -64,6 +64,11 @@ class Report:
             return Status.SKIP
         return max((r.status for r in self.results), key=lambda s: s.rank)
 
+    @property
+    def failed(self) -> bool:
+        """True when any check is FAIL or ERROR. SKIP is not a pass; test for it separately."""
+        return self.summary().rank >= Status.FAIL.rank
+
     def __str__(self) -> str:
         lines = [f"vibe-check: {self.summary().value.upper()}"]
         lines.extend(f"  {r}" for r in self.results)

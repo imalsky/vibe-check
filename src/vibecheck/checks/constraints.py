@@ -24,7 +24,8 @@ def physical(**context: Any) -> CheckResult:
       non-increasing along ``axis``.
     - ``symmetry``: values equal their reverse along ``axis``.
 
-    Every type accepts an absolute ``tol`` (default 1e-6), an optional
+    Every type accepts an absolute ``tol`` (default 1e-6, or 1e-3 for ``sum``,
+    since a learned model never sums exactly), an optional
     ``channels`` list (with ``channel_axis``, default last) to restrict which
     outputs it applies to, and a ``name`` for the report. Per-constraint
     violation fractions are reported as
@@ -105,7 +106,7 @@ def _select(y: np.ndarray, spec: dict) -> np.ndarray:
 def _eval_constraint(y: np.ndarray, spec: dict):
     """Return ``(n_violations, n_total, max_magnitude)`` or None if unknown."""
     ctype = spec.get("type")
-    tol = float(spec.get("tol", 1e-6))
+    tol = float(spec.get("tol", 1e-3 if ctype in ("sum", "conservation") else 1e-6))
 
     if ctype in ("positivity", "nonnegative"):
         vals = _select(y, spec)

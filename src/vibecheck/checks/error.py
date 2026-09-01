@@ -104,14 +104,18 @@ def pointwise(**context: Any) -> CheckResult:
     if max_rmse is not None:
         metrics["max_rmse"] = float(max_rmse)
 
-    n_ch = int(np.prod(y_true.shape[1:])) if y_true.ndim >= 2 else 1
-    if 1 < n_ch <= 20:
+    if y_true.ndim >= 4:
+        # (n, C, H, W, ...): axis 1 holds the channels, the grid axes follow.
+        n_ch = y_true.shape[1]
+        grid_axes = (0, *range(2, y_true.ndim))
+        per_ch = np.sqrt(((y_hat - y_true) ** 2).mean(axis=grid_axes))
+    else:
+        n_ch = int(np.prod(y_true.shape[1:])) if y_true.ndim >= 2 else 1
         per_ch = np.sqrt(
-            (
-                (y_hat.reshape(y_true.shape[0], n_ch) - y_true.reshape(y_true.shape[0], n_ch))
-                ** 2
-            ).mean(axis=0)
+            ((y_hat.reshape(y_true.shape[0], -1) - y_true.reshape(y_true.shape[0], -1)) ** 2)
+            .mean(axis=0)
         )
+    if 1 < n_ch <= 20:
         detail_lines.append("Per-channel RMSE:")
         detail_lines += [f"- channel {i}: {v:.4g}" for i, v in enumerate(per_ch)]
     details = "\n".join(detail_lines)
@@ -188,7 +192,8 @@ def field(**context: Any) -> CheckResult:
     etc.) this check reports the field RMSE, the mean and max
     absolute percent error (per sample, normalized by that sample's mean
     magnitude), the worst sample, and a skill score against the mean-field
-    baseline.
+    baseline. Multi-channel fields ``(n, C, H, W)`` are pooled across
+    channels here; ``error.pointwise`` reports the per-channel RMSE.
 
     A field is assumed when the per-sample output has at least
     ``metadata['error_field']['min_field_size']`` elements (default 16); set
@@ -317,9 +322,14 @@ field.check_name = "error.field"
 
 
 def _field_figures(plt, true_field: np.ndarray, pred_field: np.ndarray) -> list:
-    """Build the true / predicted / percent-error panel for one field sample."""
+    """Build the true / predicted / percent-error panel for one field sample.
+
+    A ``(C, H, W)`` sample is shown through its first channel.
+    """
     true_field = np.asarray(true_field)
     pred_field = np.asarray(pred_field)
+    if true_field.ndim == 3:
+        true_field, pred_field = true_field[0], pred_field[0]
     pct = 100.0 * (pred_field - true_field) / (np.abs(true_field).mean() + 1e-8)
 
     if true_field.ndim == 2:

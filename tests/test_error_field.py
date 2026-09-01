@@ -134,3 +134,16 @@ def test_field_worst_sample_matches_reported_percent_error():
     assert result.metrics["worst_sample_index"] == 1.0
     assert abs(result.metrics["max_abs_percent_error"] - 50.0) < 1e-6
 
+
+
+def test_field_figure_for_multichannel_2d_field():
+    pytest.importorskip("matplotlib")
+    rng = np.random.default_rng(10)
+    y = rng.normal(size=(20, 3, 8, 8))  # (n, channels, H, W)
+    x = np.zeros((20, 2))
+    result = error.field(
+        X_test=x, y_test=y, y_train=y, predict=lambda xx: y + 1e-4,
+        metadata={"make_figures": True},
+    )
+    assert len(result.figures) == 1
+    assert all(ax.images for ax in result.figures[0].axes[:3])  # three maps, not lines

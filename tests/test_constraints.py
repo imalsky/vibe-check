@@ -142,3 +142,14 @@ def test_unknown_constraint_type_skips():
         metadata={"constraints": [{"type": "not_a_real_constraint"}]},
     )
     assert result.status is vc.Status.SKIP
+
+
+def test_sum_default_tolerance_allows_learned_rounding():
+    rng = np.random.default_rng(3)
+    y = np.full((200, 3), 1.0 / 3.0) + rng.normal(0.0, 1e-5, size=(200, 3))
+    result = constraints.physical(
+        X_test=np.zeros((200, 1)),
+        predict=_const_predict(y),
+        metadata={"constraints": [{"type": "sum", "value": 1.0}]},
+    )
+    assert result.status is vc.Status.PASS
