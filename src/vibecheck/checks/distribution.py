@@ -158,8 +158,8 @@ def _coverage_nn(name, x_train, x_test, cfg, context) -> CheckResult:
     sd = x_train.std(axis=0)
     sd = np.where(sd < 1e-12, 1.0, sd)
     train_std = (x_train - mu) / sd
-    d_train = nn_distances(train_std, train_std, exclude_self=True)
-    d_test = nn_distances((x_test - mu) / sd, train_std)
+    d_train, _ = nn_distances(train_std, train_std, exclude_self=True)
+    d_test, _ = nn_distances((x_test - mu) / sd, train_std)
     limit = float(np.quantile(d_train, 0.99))
     frac_out = float(np.mean(d_test > limit))
 

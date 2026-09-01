@@ -73,20 +73,22 @@ def predictions(context: dict[str, Any]) -> tuple[np.ndarray | None, Any, str | 
 
 def nn_distances(
     a: np.ndarray, b: np.ndarray, *, exclude_self: bool = False, block: int = 2_000_000
-) -> np.ndarray:
-    """Euclidean distance from each row of ``a`` to its nearest row of ``b``.
+) -> tuple[np.ndarray, np.ndarray]:
+    """Distance from each row of ``a`` to its nearest row of ``b``, and that row's index.
 
     Uses ``|a|^2 + |b|^2 - 2 a.b`` on blocks of at most ``block`` distances,
     so memory is bounded by the output block rather than by the feature count.
     With ``exclude_self`` (``a`` is ``b``) each row's match with itself is
     ignored. Rounding in the expansion leaves exact matches at about 1e-7
-    rather than 0. Empty inputs give NaN.
+    rather than 0; recompute from the index when that matters. Empty inputs
+    give NaN distances.
     """
     a = np.asarray(a, dtype=float)
     b = np.asarray(b, dtype=float)
-    out = np.full(a.shape[0], np.nan)
+    dist = np.full(a.shape[0], np.nan)
+    index = np.zeros(a.shape[0], dtype=int)
     if a.shape[0] == 0 or b.shape[0] == 0:
-        return out
+        return dist, index
     b_sq = (b * b).sum(axis=1)
     chunk = max(1, block // b.shape[0])
     for start in range(0, a.shape[0], chunk):
@@ -94,8 +96,10 @@ def nn_distances(
         d2 = (rows * rows).sum(axis=1)[:, None] + b_sq[None, :] - 2.0 * rows @ b.T
         if exclude_self:
             d2[np.arange(rows.shape[0]), np.arange(start, start + rows.shape[0])] = np.inf
-        out[start : start + chunk] = np.sqrt(np.clip(d2.min(axis=1), 0.0, None))
-    return out
+        j = d2.argmin(axis=1)
+        index[start : start + chunk] = j
+        dist[start : start + chunk] = np.sqrt(np.clip(d2[np.arange(rows.shape[0]), j], 0.0, None))
+    return dist, index
 
 
 def as_2d(a: np.ndarray) -> np.ndarray:

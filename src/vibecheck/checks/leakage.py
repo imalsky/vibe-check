@@ -273,8 +273,12 @@ def _cross_overlap(a: np.ndarray, b: np.ndarray, atol: float) -> tuple[int, int,
     """
     if a.shape[0] == 0 or b.shape[0] == 0:
         return 0, 0, float("nan")
-    d_norm = nn_distances(a, b) / np.sqrt(a.shape[1])
-    exact = 1e-6  # nn_distances leaves exact matches near 1e-7, not 0
-    n_exact = int(np.sum(d_norm <= exact))
-    n_near = int(np.sum((d_norm > exact) & (d_norm < atol)))
+    n_feat = a.shape[1]
+    dist, index = nn_distances(a, b)
+    # The fast distance is only good to about 1e-7; recompute the candidates exactly.
+    close = dist < atol * np.sqrt(n_feat)
+    dist[close] = np.sqrt(((a[close] - b[index[close]]) ** 2).sum(axis=1))
+    d_norm = dist / np.sqrt(n_feat)
+    n_exact = int(np.sum(d_norm <= 1e-9))
+    n_near = int(np.sum((d_norm > 1e-9) & (d_norm < atol)))
     return n_exact, n_near, float(d_norm.min())

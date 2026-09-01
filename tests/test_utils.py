@@ -73,17 +73,20 @@ def test_nn_distances_match_brute_force():
     rng = np.random.default_rng(0)
     a = rng.normal(size=(7, 3))
     b = rng.normal(size=(11, 3))
-    brute = np.sqrt(((a[:, None, :] - b[None, :, :]) ** 2).sum(-1)).min(axis=1)
-    assert np.allclose(nn_distances(a, b), brute)
+    full = np.sqrt(((a[:, None, :] - b[None, :, :]) ** 2).sum(-1))
+    dist, index = nn_distances(a, b)
+    assert np.allclose(dist, full.min(axis=1))
+    assert np.array_equal(index, full.argmin(axis=1))
     # Blocks smaller than the input give the same answer.
-    assert np.allclose(nn_distances(a, b, block=5), brute)
+    dist_blocked, index_blocked = nn_distances(a, b, block=5)
+    assert np.allclose(dist_blocked, dist) and np.array_equal(index_blocked, index)
 
 
 def test_nn_distances_exclude_self_skips_the_zero_match():
     rng = np.random.default_rng(1)
     a = rng.normal(size=(6, 2))
-    d = nn_distances(a, a, exclude_self=True)
-    assert np.all(d > 0)
+    dist, index = nn_distances(a, a, exclude_self=True)
+    assert np.all(dist > 0) and np.all(index != np.arange(6))
     full = np.sqrt(((a[:, None, :] - a[None, :, :]) ** 2).sum(-1))
     np.fill_diagonal(full, np.inf)
-    assert np.allclose(d, full.min(axis=1))
+    assert np.allclose(dist, full.min(axis=1))
