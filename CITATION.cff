@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: "If you use vibe-check, please cite it as below."
+title: "vibe-check: reliability checks for machine-learning surrogates in scientific software"
+type: software
+authors:
+  - family-names: Malsky
+    given-names: Isaac
+    email: isaacmalsky@gmail.com
+version: 0.1.0
+repository-code: "https://github.com/imalsky/vibe-check"
+license: MIT
+keywords:
+  - machine learning
+  - surrogate model
+  - emulator
+  - neural operator
+  - validation
+  - reproducibility
+  - scientific computing
+abstract: >-
+  vibe-check runs reliability checks on machine-learning surrogates before
+  they are trusted inside scientific software: normalization leakage, split
+  overlap, training-domain coverage, distribution drift, pointwise and
+  field error, error by input region, calibration, physical constraints,
+  export round-trip, and inference speed. It takes a predict function or
+  saved predictions and numpy data splits and writes a report a non-author
+  can read. Supported by the US Research Software Sustainability Institute
+  (URSSI) via grant G-2022-19347 from the Sloan Foundation.
