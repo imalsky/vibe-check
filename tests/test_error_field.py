@@ -149,27 +149,50 @@ def test_field_figure_for_multichannel_2d_field():
     assert all(ax.images for ax in result.figures[0].axes[:3])  # three maps, not lines
 
 
-def _smooth_fields(seed, n=40, size=64):
+def _smooth_fields(seed, n=40, size=64, exponent=3.0):
     # Power-law fields: most of the energy sits at low wavenumbers.
     rng = np.random.default_rng(seed)
     k = np.abs(np.fft.fftfreq(size, d=1.0 / size))
-    coeffs = (rng.normal(size=(n, size)) + 1j * rng.normal(size=(n, size))) / (k + 1.0) ** 3
+    coeffs = rng.normal(size=(n, size)) + 1j * rng.normal(size=(n, size))
+    coeffs = coeffs / (k + 1.0) ** exponent
     coeffs[:, 0] = 0.0
     return np.fft.ifft(coeffs, axis=1).real
 
 
+def _low_pass(y, keep_below):
+    k = np.abs(np.fft.fftfreq(y.shape[1], d=1.0 / y.shape[1]))
+    return np.fft.ifft(np.fft.fft(y, axis=1) * (k <= keep_below), axis=1).real
+
+
 def test_field_reports_spectral_bands_and_warns_on_smoothing():
-    y = _smooth_fields(20)
-    keep = np.abs(np.fft.fftfreq(y.shape[1], d=1.0 / y.shape[1])) <= y.shape[1] / 6
-    y_smooth = np.fft.ifft(np.fft.fft(y, axis=1) * keep, axis=1).real  # low third only
+    # The high third of wavenumbers holds a small but real share of the energy
+    # (about 2e-4); a surrogate that drops it keeps a low RMSE.
+    y = _smooth_fields(20, exponent=1.75)
+    y_smooth = _low_pass(y, 2.0 * y.shape[1] / 6.0)  # drop the high third
     x = np.zeros((y.shape[0], 2))
     result = error.field(X_test=x, y_test=y, y_train=y, predict=lambda xx: y_smooth)
     assert result.status is vc.Status.WARN
-    assert "wavenumber" in result.summary
+    assert "smoothed away" in result.summary
     assert result.metrics["spectral_rel_error_high"] > 0.9
     assert result.metrics["spectral_rel_error_low"] < 0.1
+    assert 1e-4 <= result.metrics["spectral_energy_share_high"] < 1e-2
     assert result.metrics["mean_abs_percent_error"] < 5.0
+    assert "share of true energy" in result.details
     assert result.action
+
+
+def test_field_ignores_spurious_energy_in_an_empty_band():
+    # The true fields have no energy at high wavenumbers (like a diffused
+    # solution); prediction noise there gives a huge band-relative error that
+    # must not become a verdict.
+    y = _smooth_fields(23, exponent=4.0)
+    rng = np.random.default_rng(24)
+    y_hat = y + 1e-3 * y.std() * rng.normal(size=y.shape)
+    x = np.zeros((y.shape[0], 2))
+    result = error.field(X_test=x, y_test=y, y_train=y, predict=lambda xx: y_hat)
+    assert result.status is vc.Status.PASS
+    assert result.metrics["spectral_rel_error_high"] > 1.0
+    assert result.metrics["spectral_energy_share_high"] < 1e-4
 
 
 def test_field_spectral_bands_are_small_for_an_accurate_surrogate():

@@ -74,7 +74,7 @@ per-check listing.
 
 ## The core checks
 
-The ten checks:
+The eleven checks:
 
 | id                        | detects                                                        |
 |---------------------------|---------------------------------------------------------------|
@@ -83,7 +83,8 @@ The ten checks:
 | `distribution.coverage`   | test inputs outside the training domain (extrapolation)       |
 | `distribution.drift`      | train vs val vs test marginal drift (per-feature KS distance; histogram and Q-Q figures) |
 | `error.pointwise`         | predicted-vs-true, residuals, per-channel error tables        |
-| `error.field`             | field-level true / predicted / percent-error maps             |
+| `error.field`             | field-level true / predicted / percent-error maps, error by wavenumber band |
+| `error.by_input`          | error concentrated in one region of input space               |
 | `calibration.coverage`    | stated uncertainty vs empirical coverage (Gaussian intervals) |
 | `constraints.physical`    | conservation, positivity, monotonicity, symmetry, bounds      |
 | `export.roundtrip`        | exported model output matches in-memory model                 |
@@ -106,7 +107,8 @@ what it needs returns `SKIP`. Checks record the thresholds they used in
 | `coverage`                   | `distribution.coverage` | `{"warn_frac", "fail_frac", "margin", "max_rows"}`                |
 | `drift`                      | `distribution.drift`    | `{"warn_ks", "fail_ks"}`                                          |
 | `error`                      | `error.pointwise`       | `{"max_rmse", "warn_skill"}`                                      |
-| `error_field`                | `error.field`           | `{"warn_pct", "fail_pct", "max_rmse", "min_field_size", "is_field"}` |
+| `error_field`                | `error.field`           | `{"warn_pct", "fail_pct", "warn_high_band", "min_band_share", "max_rmse", "min_field_size", "is_field"}` |
+| `error_by_input`             | `error.by_input`        | `{"n_bins", "warn_ratio", "fail_ratio"}`                          |
 | `predicted_std`              | `calibration.coverage`  | array aligned with `y_test`, or a scalar (or return `(mean, std)`)|
 | `calibration`                | `calibration.coverage`  | `{"warn_tol", "fail_tol"}`                                        |
 | `constraints`                | `constraints.physical`  | list of constraint specs (see that check's docstring)             |

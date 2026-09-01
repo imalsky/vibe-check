@@ -224,14 +224,20 @@ def field(**context: Any) -> CheckResult:
     The check also splits the error by wavenumber. The power of the error
     field, summed over samples and channels, is compared with the power of
     the true field in the low, mid, and high thirds of wavenumber magnitude
-    (the PDEBench fRMSE bands), and the square root of each ratio is
-    reported as ``spectral_rel_error_{low,mid,high}``. A surrogate that
-    smooths the fine scales keeps a low RMSE while the high band goes to 1.
+    (the PDEBench fRMSE bands). The square root of each ratio is reported as
+    ``spectral_rel_error_{low,mid,high}``, and each band's share of the true
+    energy as ``spectral_energy_share_{low,mid,high}``. A surrogate that
+    smooths the fine scales keeps a low RMSE while the high band's relative
+    error goes to 1; a band that holds almost none of the true energy gets a
+    large relative error from any output noise, so the verdict only looks at
+    the high band when its share is at least ``min_band_share`` (default
+    1e-4).
 
     Verdict: NaN/inf or shape mismatch -> FAIL; no skill vs the mean field ->
     FAIL; mean percent error above ``fail_pct`` (default 20) -> FAIL; above
     ``warn_pct`` (default 5) -> WARN; high-band relative error above
-    ``warn_high_band`` (default 0.5) -> WARN; otherwise PASS. Shapes are
+    ``warn_high_band`` (default 0.5) on a band that carries energy -> WARN,
+    worded as smoothed away or as spurious energy; otherwise PASS. Shapes are
     handled as in ``pointwise``. The mean-field baseline uses ``y_train``
     only when its per-sample shape matches ``y_test``; otherwise it is
     derived from ``y_test`` and the details say so. With
@@ -304,6 +310,7 @@ def field(**context: Any) -> CheckResult:
     warn_pct = float(cfg.get("warn_pct", 5.0))
     fail_pct = float(cfg.get("fail_pct", 20.0))
     warn_high_band = float(cfg.get("warn_high_band", 0.5))
+    min_band_share = float(cfg.get("min_band_share", 1e-4))
     max_rmse = cfg.get("max_rmse")
 
     metrics = {
@@ -315,13 +322,27 @@ def field(**context: Any) -> CheckResult:
         "warn_pct": warn_pct,
         "fail_pct": fail_pct,
         "warn_high_band": warn_high_band,
+        "min_band_share": min_band_share,
     }
-    rel_high = float("nan")
+    judge_high = False
+    smoothed = False
     spectrum = None
     if all_finite:
-        rel, *spectrum = _spectral_bands(y_true, y_hat)
+        rel, share, pred_over_true, *spectrum = _spectral_bands(y_true, y_hat)
         metrics.update({f"spectral_rel_error_{band}": v for band, v in rel.items()})
-        rel_high = rel["high"]
+        metrics.update({f"spectral_energy_share_{band}": v for band, v in share.items()})
+        bands = ("low", "mid", "high")
+        detail_lines.append(
+            "Wavenumber bands, low to high: share of true energy "
+            + ", ".join(f"{share[b]:.2g}" for b in bands)
+            + "; relative error "
+            + ", ".join(f"{rel[b]:.2g}" for b in bands)
+        )
+        rel_high, share_high = rel["high"], share["high"]
+        judge_high = (
+            np.isfinite(rel_high) and share_high >= min_band_share and rel_high > warn_high_band
+        )
+        smoothed = pred_over_true["high"] < 1.0
 
     figures = []
     plt = want_figures(context)
@@ -349,15 +370,21 @@ def field(**context: Any) -> CheckResult:
         status = Status.WARN
         summary = f"mean field error {mean_abs_pct:.1f}%"
         action = _ACTION_FIELD
-    elif np.isfinite(rel_high) and rel_high > warn_high_band:
+    elif judge_high:
         status = Status.WARN
+        what = "is smoothed away" if smoothed else "carries spurious energy"
         summary = (
             f"mean field error {mean_abs_pct:.1f}%, but the top third of wavenumbers "
-            f"is smoothed away (relative error {rel_high:.2f})"
+            f"{what} (relative error {rel_high:.2f} on {100 * share_high:.2g}% of the "
+            "true energy)"
         )
         action = (
             "The surrogate smooths the finest scales; if your use needs them, weight "
             "the loss toward high wavenumbers or raise the model's resolution."
+            if smoothed
+            else "The surrogate adds fine-scale energy the true fields do not have; look "
+            "for aliasing or noise in the output layer, or filter the output if the fine "
+            "scales are not used."
         )
     else:
         status = Status.PASS
@@ -386,8 +413,9 @@ def _spectral_bands(y_true: np.ndarray, y_hat: np.ndarray):
     Transforms over the field axes (the trailing axes; axis 1 is treated as
     channels when the per-sample output has three or more axes) and sums the
     power over samples and channels. Returns the per-band relative errors,
-    then the integer wavenumbers, the true and predicted spectra, and the
-    largest wavenumber, for the spectrum panel.
+    each band's share of the true energy, the predicted-to-true energy ratio
+    per band, then the integer wavenumbers, the true and predicted spectra,
+    and the largest wavenumber, for the spectrum panel.
     """
     field_axes = (
         tuple(range(2, y_true.ndim)) if y_true.ndim >= 4 else tuple(range(1, y_true.ndim))
@@ -403,14 +431,20 @@ def _spectral_bands(y_true: np.ndarray, y_hat: np.ndarray):
     kmag = np.sqrt(sum(g**2 for g in grids))
     kmax = float(kmag.max())
     band = np.minimum((3.0 * kmag / kmax).astype(int), 2) if kmax > 0 else np.zeros_like(kmag, int)
-    rel = {}
+    total = float(p_true.sum())
+    rel, share, pred_over_true = {}, {}, {}
     for b, label in enumerate(("low", "mid", "high")):
-        e_true = p_true[band == b].sum()
-        rel[label] = float(np.sqrt(p_err[band == b].sum() / e_true)) if e_true > 0 else float("nan")
+        e_true = float(p_true[band == b].sum())
+        share[label] = e_true / total if total > 0 else float("nan")
+        if e_true > 0:
+            rel[label] = float(np.sqrt(p_err[band == b].sum() / e_true))
+            pred_over_true[label] = float(p_pred[band == b].sum() / e_true)
+        else:
+            rel[label] = pred_over_true[label] = float("nan")
     k_int = np.rint(kmag).astype(int).ravel()
     spec_true = np.bincount(k_int, weights=p_true.ravel())
     spec_pred = np.bincount(k_int, weights=p_pred.ravel())
-    return rel, np.arange(spec_true.size), spec_true, spec_pred, kmax
+    return rel, share, pred_over_true, np.arange(spec_true.size), spec_true, spec_pred, kmax
 
 
 def _spectrum_figure(plt, k, spec_true, spec_pred, kmax):
