@@ -125,3 +125,19 @@ def test_split_overlap_skips_with_one_split():
     rng = np.random.default_rng(4)
     result = leakage.split_overlap(X_train=rng.normal(size=(30, 4)))
     assert result.status is vc.Status.SKIP
+
+
+def test_split_overlap_detects_duplicates_in_wide_inputs():
+    # Field-shaped inputs: many more features than rows. Exact duplicates must
+    # still register as exact after the distance expansion's rounding.
+    rng = np.random.default_rng(6)
+    x_train = rng.normal(size=(200, 8, 8, 64))
+    x_test = rng.normal(size=(50, 8, 8, 64))
+    x_test[:3] = x_train[:3]
+    result = leakage.split_overlap(X_train=x_train, X_test=x_test)
+    assert result.status is vc.Status.FAIL
+    assert result.metrics["exact_duplicate_rows"] == 3
+    x_test[:3] = x_train[:3] + 1e-5
+    result = leakage.split_overlap(X_train=x_train, X_test=x_test)
+    assert result.status is vc.Status.WARN
+    assert result.metrics["near_duplicate_rows"] == 3

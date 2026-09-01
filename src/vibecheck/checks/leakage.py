@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 
-from .._utils import as_2d, get_array, skip
+from .._utils import as_2d, get_array, nn_distances, skip
 from ..core import CheckResult, Status
 
 
@@ -239,20 +239,12 @@ def _cross_overlap(a: np.ndarray, b: np.ndarray, atol: float) -> tuple[int, int,
     Both arrays are already standardized. Returns the number of rows of ``a``
     that are exact duplicates of some row of ``b``, the number that are
     near-duplicates (per-feature standardized distance below ``atol``), and the
-    smallest such distance. Distances are computed in memory-bounded chunks.
+    smallest such distance.
     """
-    na, nb = a.shape[0], b.shape[0]
-    n_feat = a.shape[1]
-    if na == 0 or nb == 0:
+    if a.shape[0] == 0 or b.shape[0] == 0:
         return 0, 0, float("nan")
-    budget = 5_000_000  # elements per distance block, to bound memory
-    chunk = max(1, budget // (nb * n_feat))
-    min_d = np.empty(na)
-    for start in range(0, na, chunk):
-        block = a[start : start + chunk]
-        dist = np.sqrt(((block[:, None, :] - b[None, :, :]) ** 2).sum(axis=-1))
-        min_d[start : start + chunk] = dist.min(axis=1)
-    d_norm = min_d / np.sqrt(n_feat)
-    n_exact = int(np.sum(d_norm <= 1e-9))
-    n_near = int(np.sum((d_norm > 1e-9) & (d_norm < atol)))
+    d_norm = nn_distances(a, b) / np.sqrt(a.shape[1])
+    exact = 1e-6  # nn_distances leaves exact matches near 1e-7, not 0
+    n_exact = int(np.sum(d_norm <= exact))
+    n_near = int(np.sum((d_norm > exact) & (d_norm < atol)))
     return n_exact, n_near, float(d_norm.min())
