@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 
-from .._utils import skip
+from .._utils import predictions, skip, to_numpy
 from ..core import CheckResult, Status
 
 
@@ -29,27 +29,22 @@ def roundtrip(**context: Any) -> CheckResult:
     name = "export.roundtrip"
     metadata = context.get("metadata") or {}
     cfg = metadata.get("export") or {}
-    predict = context.get("predict")
     exported = metadata.get("exported_predict")
     x_test = context.get("X_test")
-    if predict is None or exported is None or x_test is None:
-        return skip(name, "need predict, X_test, and metadata['exported_predict']")
+    a, _, error = predictions(context)
+    if exported is None or x_test is None:
+        return skip(name, "need X_test and metadata['exported_predict']")
+    if error:
+        return CheckResult(name=name, status=Status.FAIL, summary=f"in-memory {error}")
+    if a is None:
+        return skip(name, "need predictions (predict, or y_pred) to compare against")
 
     atol = float(cfg.get("atol", 1e-4))
     rtol = float(cfg.get("rtol", 1e-3))
     warn_frac = float(cfg.get("warn_frac", 0.01))
 
-    x = np.asarray(x_test)
     try:
-        a = np.asarray(predict(x), dtype=float)
-    except Exception as exc:
-        return CheckResult(
-            name=name,
-            status=Status.FAIL,
-            summary=f"in-memory predict raised: {exc!r}",
-        )
-    try:
-        b = np.asarray(exported(x), dtype=float)
+        b = to_numpy(exported(np.asarray(x_test)))
     except Exception as exc:
         return CheckResult(
             name=name,

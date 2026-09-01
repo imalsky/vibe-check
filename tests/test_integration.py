@@ -107,3 +107,70 @@ def test_orchestrator_wraps_check_exceptions_as_error():
         core._REGISTERED_CHECKS.remove(broken)
     errored = [r for r in report.results if r.name == "test.broken"]
     assert errored and errored[0].status is vc.Status.ERROR
+
+
+def test_predict_is_called_once_outside_the_speed_check():
+    predict, data, sigma = _fitted_surrogate()
+    calls = []
+
+    def counted(x):
+        calls.append(1)
+        return predict(x)
+
+    meta = _clean_metadata(predict, data, sigma)
+    meta["speed"] = {"min_throughput": 1.0, "warmup": 0, "repeats": 1}
+    vc.check(counted, metadata=meta, **data)
+    # One shared pass for the output checks plus the single timed call.
+    assert len(calls) == 2
+
+
+def test_tensor_like_predictions_flow_through_every_output_check():
+    from test_utils import _FakeTensor
+
+    predict, data, sigma = _fitted_surrogate()
+    meta = _clean_metadata(predict, data, sigma)
+    report = vc.check(lambda x: _FakeTensor(predict(x)), metadata=meta, **data)
+    statuses = {r.name: r.status for r in report.results}
+    for name in ("error.pointwise", "calibration.coverage", "constraints.physical",
+                 "export.roundtrip"):
+        assert statuses[name] is vc.Status.PASS, (name, statuses[name])
+
+
+def test_mean_std_tuple_feeds_every_output_check():
+    predict, data, sigma = _fitted_surrogate()
+    meta = _clean_metadata(predict, data, sigma)
+    del meta["predicted_std"]
+    report = vc.check(lambda x: (predict(x), sigma), metadata=meta, **data)
+    statuses = {r.name: r.status for r in report.results}
+    assert statuses["error.pointwise"] is vc.Status.PASS
+    assert statuses["calibration.coverage"] is vc.Status.PASS
+    assert statuses["constraints.physical"] is vc.Status.PASS
+    assert statuses["export.roundtrip"] is vc.Status.PASS
+
+
+def test_saved_predictions_run_the_output_checks_without_a_model():
+    predict, data, sigma = _fitted_surrogate()
+    meta = _clean_metadata(predict, data, sigma)
+    del meta["exported_predict"]
+    report = vc.check(y_pred=predict(data["X_test"]), metadata=meta, **data)
+    statuses = {r.name: r.status for r in report.results}
+    assert statuses["error.pointwise"] is vc.Status.PASS
+    assert statuses["calibration.coverage"] is vc.Status.PASS
+    assert statuses["constraints.physical"] is vc.Status.PASS
+    assert statuses["speed.inference"] is vc.Status.SKIP
+    assert statuses["export.roundtrip"] is vc.Status.SKIP
+
+
+def test_raising_predict_fails_the_output_checks_instead_of_erroring():
+    predict, data, sigma = _fitted_surrogate()
+    meta = _clean_metadata(predict, data, sigma)
+
+    def bad(x):
+        raise RuntimeError("boom")
+
+    report = vc.check(bad, metadata=meta, **data)
+    statuses = {r.name: r.status for r in report.results}
+    for name in ("error.pointwise", "calibration.coverage", "constraints.physical",
+                 "export.roundtrip", "speed.inference"):
+        assert statuses[name] is vc.Status.FAIL, (name, statuses[name])
+    assert vc.Status.ERROR not in statuses.values()

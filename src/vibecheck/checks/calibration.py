@@ -7,7 +7,7 @@ from typing import Any
 
 import numpy as np
 
-from .._utils import get_array, skip, want_figures
+from .._utils import get_array, predictions, skip, want_figures
 from ..core import CheckResult, Status
 
 
@@ -33,32 +33,20 @@ def coverage(**context: Any) -> CheckResult:
     name = "calibration.coverage"
     metadata = context.get("metadata") or {}
     cfg = metadata.get("calibration") or {}
-    predict = context.get("predict")
     y_test = get_array(context, "y_test")
-    x_test = context.get("X_test")
-    if predict is None or y_test is None or x_test is None:
-        return skip(name, "need predict, X_test, and y_test")
-
-    y_true = y_test
-    try:
-        out = predict(np.asarray(x_test))
-    except Exception as exc:
-        return CheckResult(
-            name=name, status=Status.FAIL, summary=f"predict raised: {exc!r}"
-        )
-    if isinstance(out, (tuple, list)) and len(out) == 2:
-        mean = np.asarray(out[0], dtype=float)
-        std = np.asarray(out[1], dtype=float)
-    else:
-        mean = np.asarray(out, dtype=float)
-        provided = metadata.get("predicted_std")
-        std = None if provided is None else np.asarray(provided, dtype=float)
+    mean, std, error = predictions(context)
+    if error:
+        return CheckResult(name=name, status=Status.FAIL, summary=error)
+    if mean is None or y_test is None:
+        return skip(name, "need y_test and predictions (predict with X_test, or y_pred)")
     if std is None:
         return skip(
             name,
             "no predicted uncertainty (return (mean, std) or set "
             "metadata['predicted_std'])",
         )
+    y_true = y_test
+    std = np.asarray(std, dtype=float)
 
     if mean.shape != y_true.shape and mean.size == y_true.size:
         mean = mean.reshape(y_true.shape)

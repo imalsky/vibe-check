@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 
-from .._utils import get_array, skip, want_figures
+from .._utils import get_array, predictions, skip, want_figures
 from ..core import CheckResult, Status
 
 
@@ -43,20 +43,14 @@ def pointwise(**context: Any) -> CheckResult:
     name = "error.pointwise"
     metadata = context.get("metadata") or {}
     cfg = metadata.get("error") or {}
-    predict = context.get("predict")
     y_test = get_array(context, "y_test")
-    x_test = context.get("X_test")
-    if predict is None or y_test is None or x_test is None:
-        return skip(name, "need predict, X_test, and y_test")
+    y_hat, _, error = predictions(context)
+    if error:
+        return CheckResult(name=name, status=Status.FAIL, summary=error)
+    if y_hat is None or y_test is None:
+        return skip(name, "need y_test and predictions (predict with X_test, or y_pred)")
 
     y_true = y_test
-    try:
-        y_hat = np.asarray(predict(np.asarray(x_test)), dtype=float)
-    except Exception as exc:
-        return CheckResult(
-            name=name, status=Status.FAIL, summary=f"predict raised: {exc!r}"
-        )
-
     if y_hat.shape != y_true.shape:
         if _squeezed(y_hat.shape) == _squeezed(y_true.shape):
             y_hat = y_hat.reshape(y_true.shape)
@@ -214,11 +208,12 @@ def field(**context: Any) -> CheckResult:
     name = "error.field"
     metadata = context.get("metadata") or {}
     cfg = metadata.get("error_field") or {}
-    predict = context.get("predict")
     y_test = get_array(context, "y_test")
-    x_test = context.get("X_test")
-    if predict is None or y_test is None or x_test is None:
-        return skip(name, "need predict, X_test, and y_test")
+    y_hat, _, error = predictions(context)
+    if error:
+        return CheckResult(name=name, status=Status.FAIL, summary=error)
+    if y_hat is None or y_test is None:
+        return skip(name, "need y_test and predictions (predict with X_test, or y_pred)")
 
     y_true = y_test
     field_shape = y_true.shape[1:]
@@ -226,14 +221,12 @@ def field(**context: Any) -> CheckResult:
     min_field = int(cfg.get("min_field_size", 16))
     is_field = bool(cfg.get("is_field", field_size >= min_field))
     if not is_field:
-        return skip(name, f"output is not a spatial field (field size {field_size})")
-
-    try:
-        y_hat = np.asarray(predict(np.asarray(x_test)), dtype=float)
-    except Exception as exc:
-        return CheckResult(
-            name=name, status=Status.FAIL, summary=f"predict raised: {exc!r}"
+        return skip(
+            name,
+            f"output is not a spatial field (field size {field_size}); set "
+            "metadata['error_field']['is_field'] = True to force it",
         )
+
     if y_hat.shape != y_true.shape:
         if _squeezed(y_hat.shape) == _squeezed(y_true.shape):
             y_hat = y_hat.reshape(y_true.shape)

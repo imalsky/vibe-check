@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 
-from .._utils import skip
+from .._utils import predictions, skip
 from ..core import CheckResult, Status
 
 
@@ -39,16 +39,13 @@ def physical(**context: Any) -> CheckResult:
     specs = metadata.get("constraints")
     cfg = metadata.get("constraints_config") or {}
     fail_frac = float(cfg.get("fail_frac", 0.01))
-    predict = context.get("predict")
-    x_test = context.get("X_test")
-    if not specs or predict is None or x_test is None:
-        return skip(name, "need predict, X_test, and metadata['constraints']")
-
-    try:
-        y_hat = np.asarray(predict(np.asarray(x_test)), dtype=float)
-    except Exception as exc:
-        return CheckResult(
-            name=name, status=Status.FAIL, summary=f"predict raised: {exc!r}"
+    y_hat, _, error = predictions(context)
+    if error:
+        return CheckResult(name=name, status=Status.FAIL, summary=error)
+    if not specs or y_hat is None:
+        return skip(
+            name,
+            "need metadata['constraints'] and predictions (predict with X_test, or y_pred)",
         )
 
     metrics: dict[str, float] = {}

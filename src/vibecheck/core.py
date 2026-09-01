@@ -292,7 +292,7 @@ def _warn_unknown_metadata_keys(metadata: dict[str, Any]) -> None:
 
 
 def check(
-    predict: Callable[[Any], Any],
+    predict: Callable[[Any], Any] | None = None,
     *,
     X_train: Any = None,
     y_train: Any = None,
@@ -300,24 +300,39 @@ def check(
     y_val: Any = None,
     X_test: Any = None,
     y_test: Any = None,
+    y_pred: Any = None,
     metadata: dict[str, Any] | None = None,
 ) -> Report:
     """Run every registered check over a surrogate and return a Report.
 
-    ``predict`` maps a batch of inputs to a batch of outputs (numpy in, numpy
-    out). The data splits and ``metadata`` are optional. A check whose inputs
-    were not given returns ``Status.SKIP``; a check that raises is recorded as
+    ``predict`` maps a batch of inputs to a batch of outputs: numpy in, and
+    numpy, torch, or jax out. It may return ``(mean, std)`` to supply a
+    predictive uncertainty. It is called once on ``X_test`` and the result is
+    shared by the checks; ``speed.inference`` times it separately. ``y_pred``
+    gives saved predictions for ``X_test`` instead, so the error, calibration,
+    constraint, and export checks run without the model in memory.
+
+    The data splits and ``metadata`` are optional. A check whose inputs were
+    not given returns ``Status.SKIP``; a check that raises is recorded as
     ``Status.ERROR`` and the run continues. Unrecognized top-level ``metadata``
     keys trigger a ``UserWarning``.
     """
+    from ._utils import run_predict, to_numpy  # _utils imports this module
+
     report = Report()
     metadata = metadata or {}
     _warn_unknown_metadata_keys(metadata)
+    y_pred_std = predict_error = None
+    if y_pred is not None:
+        y_pred = to_numpy(y_pred)
+    elif predict is not None and X_test is not None:
+        y_pred, y_pred_std, predict_error = run_predict(predict, X_test)
     context = dict(
         predict=predict,
         X_train=X_train, y_train=y_train,
         X_val=X_val, y_val=y_val,
         X_test=X_test, y_test=y_test,
+        y_pred=y_pred, y_pred_std=y_pred_std, predict_error=predict_error,
         metadata=metadata,
     )
     for check_fn in _REGISTERED_CHECKS:
