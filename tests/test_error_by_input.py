@@ -1,0 +1,80 @@
+"""Tests for the error.by_input check: where in input space the error concentrates."""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+import vibecheck as vc
+from vibecheck.checks import error
+
+
+def _data(seed, n=2000):
+    rng = np.random.default_rng(seed)
+    x = rng.uniform(-1.0, 1.0, size=(n, 3))
+    y = np.sin(3.0 * x[:, :1]) + x[:, 1:2] ** 2
+    return x, y, rng
+
+
+def test_by_input_pass_when_error_is_uniform():
+    x, y, rng = _data(0)
+    noise = rng.normal(0.0, 0.05, size=y.shape)
+    result = error.by_input(X_test=x, y_test=y, predict=lambda xx: y + noise)
+    assert result.status is vc.Status.PASS
+    assert result.metrics["worst_ratio"] < 2.0
+
+
+def test_by_input_fail_when_error_concentrates_in_one_region():
+    x, y, rng = _data(1)
+    y_hat = y + rng.normal(0.0, 0.05, size=y.shape)
+    hot = x[:, 0] > np.quantile(x[:, 0], 0.9)  # the top decile of feature 0
+    y_hat[hot] += 2.0
+    result = error.by_input(X_test=x, y_test=y, predict=lambda xx: y_hat)
+    assert result.status is vc.Status.FAIL
+    assert result.metrics["worst_feature_index"] == 0
+    assert result.metrics["worst_bin_low"] > 0.5
+    assert "feature 0" in result.summary
+
+
+def test_by_input_warn_between_ratios():
+    x, y, rng = _data(2)
+    y_hat = y + rng.normal(0.0, 0.1, size=y.shape)
+    hot = x[:, 1] > np.quantile(x[:, 1], 0.9)
+    y_hat[hot] += rng.normal(0.0, 0.2, size=(hot.sum(), 1))  # about 2.4x the base RMSE
+    result = error.by_input(X_test=x, y_test=y, predict=lambda xx: y_hat)
+    assert result.status is vc.Status.WARN
+
+
+def test_by_input_skips_without_inputs():
+    x, y, _ = _data(3)
+    assert error.by_input(X_test=x, predict=lambda xx: y).status is vc.Status.SKIP
+    assert error.by_input(y_test=y, y_pred=y).status is vc.Status.SKIP
+
+
+def test_by_input_uses_sample_summaries_for_wide_inputs():
+    rng = np.random.default_rng(4)
+    x = rng.normal(size=(300, 8, 8, 8))  # 512 features for 300 rows
+    y = x.mean(axis=(1, 2, 3), keepdims=False)[:, None]
+    y_hat = y + rng.normal(0.0, 0.01, size=y.shape)
+    y_hat[x.std(axis=(1, 2, 3)) > np.quantile(x.std(axis=(1, 2, 3)), 0.9)] += 1.0
+    result = error.by_input(X_test=x, y_test=y, predict=lambda xx: y_hat)
+    assert result.status is vc.Status.FAIL
+    assert "summaries" in result.details
+    assert "std" in result.summary
+
+
+def test_by_input_attaches_figure_when_requested():
+    pytest.importorskip("matplotlib")
+    x, y, rng = _data(5)
+    result = error.by_input(
+        X_test=x, y_test=y, predict=lambda xx: y + rng.normal(0.0, 0.05, size=y.shape),
+        metadata={"make_figures": True},
+    )
+    assert len(result.figures) == 1
+
+
+def test_by_input_is_registered():
+    from vibecheck import core
+
+    names = [getattr(f, "check_name", f.__name__) for f in core._REGISTERED_CHECKS]
+    assert names.index("error.by_input") == names.index("error.field") + 1

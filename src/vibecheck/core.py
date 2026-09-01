@@ -352,6 +352,7 @@ _KNOWN_METADATA_KEYS = frozenset(
         "drift",
         "error",
         "error_field",
+        "error_by_input",
         "predicted_std",
         "calibration",
         "constraints",
@@ -410,8 +411,10 @@ def check(
       (distribution.coverage)
     - ``drift``: ``{"warn_ks", "fail_ks"}`` (distribution.drift)
     - ``error``: ``{"max_rmse", "warn_skill"}`` (error.pointwise)
-    - ``error_field``: ``{"warn_pct", "fail_pct", "max_rmse",
+    - ``error_field``: ``{"warn_pct", "fail_pct", "warn_high_band", "max_rmse",
       "min_field_size", "is_field"}`` (error.field)
+    - ``error_by_input``: ``{"n_bins", "warn_ratio", "fail_ratio"}``
+      (error.by_input)
     - ``predicted_std``: array aligned with ``y_test``, or a scalar
       (calibration.coverage)
     - ``calibration``: ``{"warn_tol", "fail_tol"}`` (calibration.coverage)
@@ -508,6 +511,7 @@ def _register_default_checks() -> None:
             distribution.drift,
             error.pointwise,
             error.field,
+            error.by_input,
             calibration.coverage,
             constraints.physical,
             export.roundtrip,

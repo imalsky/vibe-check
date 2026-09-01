@@ -66,7 +66,7 @@ def test_field_figure_for_2d_field():
         X_test=x, y_test=y, y_train=y, predict=lambda xx: y + 1e-4,
         metadata={"make_figures": True},
     )
-    assert len(result.figures) == 1
+    assert len(result.figures) == 2  # field panel and spectrum
 
 
 def test_field_figure_for_1d_field():
@@ -78,7 +78,7 @@ def test_field_figure_for_1d_field():
         X_test=x, y_test=y, y_train=y, predict=lambda xx: y + 1e-4,
         metadata={"make_figures": True},
     )
-    assert len(result.figures) == 1
+    assert len(result.figures) == 2  # field panel and spectrum
 
 
 def test_field_fail_on_nonfinite_predictions_with_figures():
@@ -145,5 +145,48 @@ def test_field_figure_for_multichannel_2d_field():
         X_test=x, y_test=y, y_train=y, predict=lambda xx: y + 1e-4,
         metadata={"make_figures": True},
     )
-    assert len(result.figures) == 1
+    assert len(result.figures) == 2  # field panel and spectrum
     assert all(ax.images for ax in result.figures[0].axes[:3])  # three maps, not lines
+
+
+def _smooth_fields(seed, n=40, size=64):
+    # Power-law fields: most of the energy sits at low wavenumbers.
+    rng = np.random.default_rng(seed)
+    k = np.abs(np.fft.fftfreq(size, d=1.0 / size))
+    coeffs = (rng.normal(size=(n, size)) + 1j * rng.normal(size=(n, size))) / (k + 1.0) ** 3
+    coeffs[:, 0] = 0.0
+    return np.fft.ifft(coeffs, axis=1).real
+
+
+def test_field_reports_spectral_bands_and_warns_on_smoothing():
+    y = _smooth_fields(20)
+    keep = np.abs(np.fft.fftfreq(y.shape[1], d=1.0 / y.shape[1])) <= y.shape[1] / 6
+    y_smooth = np.fft.ifft(np.fft.fft(y, axis=1) * keep, axis=1).real  # low third only
+    x = np.zeros((y.shape[0], 2))
+    result = error.field(X_test=x, y_test=y, y_train=y, predict=lambda xx: y_smooth)
+    assert result.status is vc.Status.WARN
+    assert "wavenumber" in result.summary
+    assert result.metrics["spectral_rel_error_high"] > 0.9
+    assert result.metrics["spectral_rel_error_low"] < 0.1
+    assert result.metrics["mean_abs_percent_error"] < 5.0
+    assert result.action
+
+
+def test_field_spectral_bands_are_small_for_an_accurate_surrogate():
+    y = _smooth_fields(21)
+    x = np.zeros((y.shape[0], 2))
+    result = error.field(X_test=x, y_test=y, y_train=y, predict=lambda xx: y * 1.001)
+    assert result.status is vc.Status.PASS
+    for band in ("low", "mid", "high"):
+        assert result.metrics[f"spectral_rel_error_{band}"] < 0.01
+
+
+def test_field_spectrum_panel_for_2d_field():
+    pytest.importorskip("matplotlib")
+    y = _fields(22)
+    x = np.zeros((y.shape[0], 2))
+    result = error.field(
+        X_test=x, y_test=y, y_train=y, predict=lambda xx: y + 1e-4,
+        metadata={"make_figures": True},
+    )
+    assert len(result.figures) == 2

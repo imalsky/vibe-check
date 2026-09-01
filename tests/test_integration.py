@@ -53,7 +53,7 @@ def _clean_metadata(predict, data, sigma):
 def test_check_runs_every_registered_check():
     predict, data, sigma = _fitted_surrogate()
     report = vc.check(predict, metadata=_clean_metadata(predict, data, sigma), **data)
-    assert len(report.results) == len(core._REGISTERED_CHECKS) == 10
+    assert len(report.results) == len(core._REGISTERED_CHECKS) == 11
     names = {r.name for r in report.results}
     assert "leakage.normalization" in names
     assert "speed.inference" in names
