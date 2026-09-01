@@ -141,3 +141,41 @@ def test_split_overlap_detects_duplicates_in_wide_inputs():
     result = leakage.split_overlap(X_train=x_train, X_test=x_test)
     assert result.status is vc.Status.WARN
     assert result.metrics["near_duplicate_rows"] == 3
+
+
+def test_normalization_accepts_per_channel_statistics():
+    rng = np.random.default_rng(7)
+    x_train = rng.normal(0.0, 1.0, size=(200, 3, 8, 8))
+    x_test = rng.normal(5.0, 2.0, size=(200, 3, 8, 8))
+    axes = (0, 2, 3)  # one mean and std per channel, as field emulators do
+    norm = {"mean": x_train.mean(axis=axes), "std": x_train.std(axis=axes)}
+    result = leakage.normalization(
+        X_train=x_train, X_test=x_test, metadata={"normalization": norm}
+    )
+    assert result.status is vc.Status.PASS
+    x_all = np.concatenate([x_train, x_test], axis=0)
+    norm_full = {"mean": x_all.mean(axis=axes), "std": x_all.std(axis=axes)}
+    result_full = leakage.normalization(
+        X_train=x_train, X_test=x_test, metadata={"normalization": norm_full}
+    )
+    assert result_full.status is vc.Status.FAIL
+
+
+def test_normalization_ignores_constant_features():
+    x_train, x_test = _split()
+    x_train = np.column_stack([x_train, np.ones(len(x_train))])
+    x_test = np.column_stack([x_test, np.ones(len(x_test))])
+    std = x_train.std(axis=0)
+    std = np.where(std < 1e-12, 1.0, std)  # the usual guard against dividing by zero
+    result = leakage.normalization(
+        X_train=x_train, X_test=x_test,
+        metadata={"normalization": {"mean": x_train.mean(axis=0), "std": std}},
+    )
+    assert result.status is vc.Status.PASS
+    x_all = np.concatenate([x_train, x_test], axis=0)
+    std_full = np.where(x_all.std(axis=0) < 1e-12, 1.0, x_all.std(axis=0))
+    result_full = leakage.normalization(
+        X_train=x_train, X_test=x_test,
+        metadata={"normalization": {"mean": x_all.mean(axis=0), "std": std_full}},
+    )
+    assert result_full.status is vc.Status.FAIL

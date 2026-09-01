@@ -23,12 +23,17 @@ def normalization(**context: Any) -> CheckResult:
     - match the full-data statistics instead -> FAIL (the scaler saw held-out data);
     - match neither -> WARN.
 
-    Assumes the provided statistics are per-feature and aligned with the input
-    columns. SKIPs when the statistics or the training split are missing, or
-    when there is no held-out split to compare against. The mean gap is scaled
-    by the reference standard deviation and the std gap is relative to the
-    reference std; the provided statistics count as a match when the combined
-    distance is under ``metadata['normalization']['rtol']`` (default ``1e-3``).
+    The provided statistics may be per feature (one entry per input column,
+    or the per-sample shape) or per channel: any shape that broadcasts
+    against one sample, e.g. ``(C,)`` or ``(C, 1, 1)`` for inputs of shape
+    ``(n, C, H, W)``. The reference statistics are then computed over the
+    same axes. Features whose reference std is zero are left out of the
+    comparison. SKIPs when the statistics or the training split are missing,
+    when the statistics do not fit the inputs, or when there is no held-out
+    split to compare against. The mean gap is scaled by the reference
+    standard deviation and the std gap is relative to the reference std; the
+    provided statistics count as a match when the combined distance is under
+    ``metadata['normalization']['rtol']`` (default ``1e-3``).
     """
     name = "leakage.normalization"
     metadata = context.get("metadata") or {}
@@ -41,42 +46,33 @@ def normalization(**context: Any) -> CheckResult:
         return skip(name, "no X_train to recompute train-only statistics")
 
     held_out = [
-        as_2d(get_array(context, key))
-        for key in ("X_val", "X_test")
-        if context.get(key) is not None
+        get_array(context, key) for key in ("X_val", "X_test") if context.get(key) is not None
     ]
     if not held_out:
         return skip(name, "no validation/test split to compare against")
-
-    x_train = as_2d(x_train)
+    if x_train.ndim == 1:
+        x_train = x_train.reshape(-1, 1)
+        held_out = [h.reshape(-1, 1) for h in held_out]
+    if any(h.shape[1:] != x_train.shape[1:] for h in held_out):
+        return skip(name, "splits have differing per-sample shapes")
     x_all = np.concatenate([x_train, *held_out], axis=0)
 
-    mean_provided = np.asarray(norm["mean"], dtype=float).ravel()
-    std_provided = np.asarray(norm["std"], dtype=float).ravel()
-    n_features = x_train.shape[1]
-    if mean_provided.size != n_features or std_provided.size != n_features:
+    mean_provided = np.asarray(norm["mean"], dtype=float)
+    std_provided = np.asarray(norm["std"], dtype=float)
+    axes = _stat_axes(mean_provided.shape, x_train.shape[1:])
+    if axes is None or axes != _stat_axes(std_provided.shape, x_train.shape[1:]):
         return skip(
             name,
-            f"provided statistics have {mean_provided.size} entries but the "
-            f"inputs have {n_features} features",
+            f"provided statistics of shape {mean_provided.shape} do not fit inputs "
+            f"with per-sample shape {x_train.shape[1:]}",
         )
 
     rtol = float(norm.get("rtol", 1e-3))
-
-    def rel(a: np.ndarray, b: np.ndarray) -> float:
-        return float(np.mean(np.abs(a - b) / (np.abs(b) + 1e-12)))
-
-    def mean_dist(a: np.ndarray, ref_mean: np.ndarray, ref_std: np.ndarray) -> float:
-        return float(np.mean(np.abs(a - ref_mean) / (ref_std + 1e-12)))
-
-    train_mean, train_std = x_train.mean(axis=0), x_train.std(axis=0)
-    full_mean, full_std = x_all.mean(axis=0), x_all.std(axis=0)
-    d_train = 0.5 * (
-        mean_dist(mean_provided, train_mean, train_std) + rel(std_provided, train_std)
-    )
-    d_full = 0.5 * (
-        mean_dist(mean_provided, full_mean, full_std) + rel(std_provided, full_std)
-    )
+    mean_provided, std_provided = mean_provided.ravel(), std_provided.ravel()
+    train_mean, train_std = x_train.mean(axis=axes).ravel(), x_train.std(axis=axes).ravel()
+    full_mean, full_std = x_all.mean(axis=axes).ravel(), x_all.std(axis=axes).ravel()
+    d_train = _stat_distance(mean_provided, std_provided, train_mean, train_std)
+    d_full = _stat_distance(mean_provided, std_provided, full_mean, full_std)
     metrics = {
         "rel_distance_to_train_stats": d_train,
         "rel_distance_to_full_stats": d_full,
@@ -115,6 +111,40 @@ def normalization(**context: Any) -> CheckResult:
 
 
 normalization.check_name = "leakage.normalization"
+
+
+def _stat_axes(stat_shape: tuple[int, ...], sample_shape: tuple[int, ...]):
+    """Axes of ``(n, *sample_shape)`` to reduce so the result has ``stat_shape``.
+
+    Per-feature statistics (one entry per input value) reduce over axis 0
+    only. Otherwise the statistics must broadcast against one sample, either
+    on its leading axes (``(C,)`` for ``(C, H, W)``) or on its trailing axes
+    with size-1 placeholders (``(C, 1, 1)``); every other axis is reduced.
+    Returns None when neither fits.
+    """
+    stat_size = int(np.prod(stat_shape)) if stat_shape else 1
+    if stat_size == int(np.prod(sample_shape)):
+        return (0,)
+    nd = len(sample_shape)
+    if stat_shape == sample_shape[: len(stat_shape)]:
+        padded = tuple(stat_shape) + (1,) * (nd - len(stat_shape))
+    elif len(stat_shape) <= nd:
+        padded = (1,) * (nd - len(stat_shape)) + tuple(stat_shape)
+    else:
+        return None
+    if any(p not in (1, s) for p, s in zip(padded, sample_shape, strict=True)):
+        return None
+    return (0,) + tuple(i + 1 for i, p in enumerate(padded) if p == 1 and sample_shape[i] != 1)
+
+
+def _stat_distance(mean_p, std_p, mean_ref, std_ref) -> float:
+    """Combined gap between provided and reference statistics over non-constant features."""
+    keep = std_ref > 1e-12
+    if not keep.any():
+        return float("nan")
+    mean_gap = np.abs(mean_p[keep] - mean_ref[keep]) / std_ref[keep]
+    std_gap = np.abs(std_p[keep] - std_ref[keep]) / std_ref[keep]
+    return 0.5 * float(mean_gap.mean() + std_gap.mean())
 
 
 def split_overlap(**context: Any) -> CheckResult:
