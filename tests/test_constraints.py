@@ -153,3 +153,18 @@ def test_sum_default_tolerance_allows_learned_rounding():
         metadata={"constraints": [{"type": "sum", "value": 1.0}]},
     )
     assert result.status is vc.Status.PASS
+
+
+def test_symmetry_pass_and_fail():
+    rng = np.random.default_rng(4)
+    half = rng.normal(size=(50, 5))
+    symmetric = np.concatenate([half, half[:, ::-1]], axis=1)  # each row reads the same backwards
+    spec = {"constraints": [{"type": "symmetry", "axis": -1}]}
+    r_good = constraints.physical(
+        X_test=np.zeros((50, 1)), predict=_const_predict(symmetric), metadata=spec
+    )
+    r_bad = constraints.physical(
+        X_test=np.zeros((50, 1)), predict=_const_predict(rng.normal(size=(50, 10))), metadata=spec
+    )
+    assert r_good.status is vc.Status.PASS
+    assert r_bad.status is vc.Status.FAIL

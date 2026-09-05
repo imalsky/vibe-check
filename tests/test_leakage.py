@@ -197,3 +197,24 @@ def test_normalization_accepts_unbiased_std():
         X_train=x_train, X_test=x_test, metadata={"normalization": norm_full}
     )
     assert result_full.status is vc.Status.FAIL
+
+
+def test_normalization_accepts_channel_statistics_with_placeholder_axes():
+    # (C, 1, 1) statistics, as torch broadcasting code keeps them.
+    rng = np.random.default_rng(9)
+    x_train = rng.normal(0.0, 1.0, size=(200, 3, 8, 8))
+    x_test = rng.normal(5.0, 2.0, size=(200, 3, 8, 8))
+    axes = (0, 2, 3)
+
+    def stats(x):
+        return {"mean": x.mean(axis=axes)[:, None, None], "std": x.std(axis=axes)[:, None, None]}
+
+    result = leakage.normalization(
+        X_train=x_train, X_test=x_test, metadata={"normalization": stats(x_train)}
+    )
+    assert result.status is vc.Status.PASS
+    x_all = np.concatenate([x_train, x_test], axis=0)
+    result_full = leakage.normalization(
+        X_train=x_train, X_test=x_test, metadata={"normalization": stats(x_all)}
+    )
+    assert result_full.status is vc.Status.FAIL
