@@ -361,6 +361,8 @@ _KNOWN_METADATA_KEYS = frozenset(
         "export",
         "speed",
         "make_figures",
+        "feature_names",
+        "output_names",
     }
 )
 
@@ -426,6 +428,10 @@ def check(
       (speed.inference)
     - ``make_figures``: ``True`` to attach matplotlib figures (every check
       that draws one)
+    - ``feature_names``: one name per input feature, and ``output_names``:
+      one per output channel; the reports use them instead of ``feature 3``
+      and ``channel 0`` (distribution.coverage, distribution.drift,
+      error.by_input, error.pointwise)
     """
     from . import __version__
     from ._utils import run_predict, to_numpy  # _utils imports this module

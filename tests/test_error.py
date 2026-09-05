@@ -163,3 +163,24 @@ def test_pointwise_per_channel_table_uses_channel_axis_for_fields():
     result = error.pointwise(X_test=np.zeros((20, 1)), y_test=y, predict=lambda xx: y_hat)
     assert "channel 2: 1" in result.details
     assert "channel 3" not in result.details
+
+
+def test_pointwise_per_channel_table_uses_output_names():
+    x, y, w = _linear_data(seed=12)
+    result = error.pointwise(
+        X_test=x, y_test=y, predict=lambda xx: xx @ w, metadata={"output_names": ["u", "v"]}
+    )
+    assert "- u: " in result.details and "- v: " in result.details
+    assert "channel 0" not in result.details
+
+
+def test_pointwise_lists_the_worst_channels_of_a_wide_output():
+    rng = np.random.default_rng(13)
+    y = rng.normal(size=(50, 30))  # thirty species, say
+    y_hat = y.copy()
+    y_hat[:, 7] += 3.0  # channel 7 carries the error
+    result = error.pointwise(X_test=np.zeros((50, 1)), y_test=y, predict=lambda xx: y_hat)
+    lines = result.details.splitlines()
+    assert lines[0] == "Worst 10 of 30 channels by RMSE:"
+    assert lines[1].startswith("- channel 7: 3")
+    assert len(lines) == 11

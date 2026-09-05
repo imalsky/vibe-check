@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 
-from .._utils import as_2d, get_array, predictions, skip, want_figures
+from .._utils import as_2d, get_array, names, predictions, skip, want_figures
 from ..core import CheckResult, Status
 
 
@@ -115,9 +115,16 @@ def pointwise(**context: Any) -> CheckResult:
             ((y_hat.reshape(y_true.shape[0], -1) - y_true.reshape(y_true.shape[0], -1)) ** 2)
             .mean(axis=0)
         )
-    if 1 < n_ch <= 20:
-        detail_lines.append("Per-channel RMSE:")
-        detail_lines += [f"- channel {i}: {v:.4g}" for i, v in enumerate(per_ch)]
+    if n_ch > 1 and (n_ch <= 20 or y_true.ndim == 2):
+        # Every channel when there are few; for a wide vector output, the ten worst.
+        channels, note = names(context, "output_names", n_ch, "channel")
+        order = range(n_ch) if n_ch <= 20 else np.argsort(-per_ch)[:10]
+        detail_lines.append(
+            "Per-channel RMSE:" if n_ch <= 20 else f"Worst 10 of {n_ch} channels by RMSE:"
+        )
+        detail_lines += [f"- {channels[i]}: {per_ch[i]:.4g}" for i in order]
+        if note:
+            detail_lines.append(note)
     details = "\n".join(detail_lines)
 
     figures = []
@@ -532,7 +539,9 @@ def by_input(**context: Any) -> CheckResult:
         )
     else:
         feats = x2
-        labels = [f"feature {j}" for j in range(x2.shape[1])]
+        labels, note = names(context, "feature_names", x2.shape[1], "feature")
+        if note:
+            detail_lines.append(note)
     n_bins = max(2, min(int(cfg.get("n_bins", 10)), n // 20))
     warn_ratio = float(cfg.get("warn_ratio", 2.0))
     fail_ratio = float(cfg.get("fail_ratio", 3.0))

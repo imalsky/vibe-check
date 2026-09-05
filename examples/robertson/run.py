@@ -107,6 +107,8 @@ def main():
 
     metadata = {
         "normalization": {"mean": x_mu, "std": x_sd},
+        "feature_names": ["y1", "y2", "y3", "log10 dt"],
+        "output_names": ["y1", "y2", "y3"],
         "constraints": [
             {"type": "positivity", "channels": [0, 1, 2], "name": "species_nonneg"},
             {"type": "sum", "value": 1.0, "axis": -1, "channels": [0, 1, 2],

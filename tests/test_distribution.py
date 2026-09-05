@@ -106,9 +106,12 @@ def test_drift_attaches_two_figures_when_requested():
     x_train = rng.normal(size=(300, 3))
     x_test = rng.normal(size=(150, 3))
     result = distribution.drift(
-        X_train=x_train, X_test=x_test, metadata={"make_figures": True}
+        X_train=x_train, X_test=x_test,
+        metadata={"make_figures": True, "feature_names": ["a", "b", "c"]},
     )
     assert len(result.figures) == 2
+    ticks = [t.get_text() for t in result.figures[0].axes[0].get_xticklabels()]
+    assert ticks == ["a", "b", "c"]
 
 
 def test_defaults_do_not_warn_on_iid_data_across_seeds():
@@ -180,3 +183,30 @@ def test_drift_passes_on_iid_wide_inputs():
     x_train, x_test = _wide_inputs(seed=22)
     result = distribution.drift(X_train=x_train, X_test=x_test)
     assert result.status is vc.Status.PASS
+
+
+def test_drift_names_the_worst_feature_when_told():
+    rng = np.random.default_rng(30)
+    x_train = rng.normal(0.0, 1.0, size=(2000, 3))
+    x_test = x_train[:1000].copy()
+    x_test[:, 1] += 5.0
+    meta = {"feature_names": ["pressure", "temperature", "log10 dt"]}
+    result = distribution.drift(X_train=x_train, X_test=x_test, metadata=meta)
+    assert result.status is vc.Status.FAIL
+    assert "at temperature" in result.summary
+    assert "at temperature" in result.details
+    short = distribution.drift(
+        X_train=x_train, X_test=x_test, metadata={"feature_names": ["pressure"]}
+    )
+    assert "at feature 1" in short.summary
+    assert "using indices" in short.details
+
+
+def test_coverage_names_the_features_that_extrapolate():
+    rng = np.random.default_rng(31)
+    x_train = rng.uniform(0.0, 1.0, size=(1000, 3))
+    x_test = rng.uniform(0.2, 0.8, size=(100, 3))
+    x_test[:6, 2] = 5.0
+    meta = {"feature_names": ["pressure", "temperature", "log10 dt"]}
+    result = distribution.coverage(X_train=x_train, X_test=x_test, metadata=meta)
+    assert result.details == "- log10 dt: 6.0% of test points out of range"

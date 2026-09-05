@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 
-from .._utils import as_2d, get_array, ks_distance, nn_distances, skip, want_figures
+from .._utils import as_2d, get_array, ks_distance, names, nn_distances, skip, want_figures
 from ..core import CheckResult, Status
 
 
@@ -94,6 +94,14 @@ def coverage(**context: Any) -> CheckResult:
         "warn_frac": float(warn_frac),
         "fail_frac": float(fail_frac),
     }
+    labels, note = names(context, "feature_names", n_features, "feature")
+    detail_lines = [
+        f"- {labels[j]}: {per_feature_frac[j]:.1%} of test points out of range"
+        for j in np.argsort(-per_feature_frac)[:10]
+        if per_feature_frac[j] > 0
+    ]
+    if note:
+        detail_lines.append(note)
 
     figures = []
     plt = want_figures(context)
@@ -143,8 +151,8 @@ def coverage(**context: Any) -> CheckResult:
         action = ""
 
     return CheckResult(
-        name=name, status=status, summary=summary, metrics=metrics, figures=figures,
-        action=action,
+        name=name, status=status, summary=summary, metrics=metrics,
+        details="\n".join(detail_lines), figures=figures, action=action,
     )
 
 
@@ -256,6 +264,7 @@ def drift(**context: Any) -> CheckResult:
         return skip(name, "no X_train")
     x_train = as_2d(x_train)
     n_train, n_feat = x_train.shape
+    labels, note = names(context, "feature_names", n_feat, "feature")
 
     others = {
         key: as_2d(get_array(context, key))
@@ -304,10 +313,13 @@ def drift(**context: Any) -> CheckResult:
         "warn_ks": warn_ks,
         "fail_ks": fail_ks,
     }
-    details = "\n".join(
-        f"- train vs {label}: max KS {np.nanmax(ks):.3f} at feature {int(np.nanargmax(ks))}"
+    detail_lines = [
+        f"- train vs {label}: max KS {np.nanmax(ks):.3f} at {labels[int(np.nanargmax(ks))]}"
         for label, ks in comparisons.items()
-    )
+    ]
+    if note:
+        detail_lines.append(note)
+    details = "\n".join(detail_lines)
 
     figures = []
     plt = want_figures(context)
@@ -325,6 +337,8 @@ def drift(**context: Any) -> CheckResult:
         )
         if n_feat <= 30:
             ax.set_xticks(np.arange(n_feat))
+            if note is None and "feature_names" in metadata:
+                ax.set_xticklabels(labels, rotation=45, ha="right", fontsize=8)
         ax.set_ylim(0, max(fail_line * 1.35, float(np.nanmax(ks)) * 1.2))
         ax.set_xlabel("input feature")
         ax.set_ylabel("KS distance")
@@ -348,7 +362,7 @@ def drift(**context: Any) -> CheckResult:
             other_col, bins=bins, density=True, alpha=0.5, color="C1",
             label=worst_label,
         )
-        ax_hist.set_xlabel(f"feature {worst_feature}")
+        ax_hist.set_xlabel(labels[worst_feature])
         ax_hist.set_ylabel("density")
         ax_hist.legend(frameon=False, fontsize=8)
         qs = np.linspace(0.01, 0.99, 99)
@@ -364,7 +378,7 @@ def drift(**context: Any) -> CheckResult:
         ax_qq.set_ylabel(f"{worst_label} quantiles")
         ax_qq.legend(loc="upper left", frameon=False, fontsize=8)
         fig2.suptitle(
-            f"distribution.drift: feature {worst_feature} (train vs {worst_label})",
+            f"distribution.drift: {labels[worst_feature]} (train vs {worst_label})",
             fontsize=10,
         )
         fig2.tight_layout(rect=(0, 0, 1, 0.93))
@@ -379,7 +393,7 @@ def drift(**context: Any) -> CheckResult:
         status = Status.FAIL
         summary = (
             f"strong marginal drift (max KS {worst:.2f}) between train and "
-            f"{worst_label} at feature {worst_feature}"
+            f"{worst_label} at {labels[worst_feature]}"
         )
     elif rank == 1:
         status = Status.WARN

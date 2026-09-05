@@ -112,6 +112,8 @@ def main():
 
     metadata = {
         "normalization": {"mean": x_mu, "std": x_sd},
+        "feature_names": ["x", "y", "z"],
+        "output_names": [f"{c} t+{k}" for k in range(1, HORIZON + 1) for c in "xyz"],
         "predicted_std": predicted_std,
         "exported_predict": exported_predict,
         "speed": {"min_throughput": 1.0e4},

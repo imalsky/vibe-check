@@ -152,6 +152,9 @@ metadata = {
     "speed": {"min_throughput": 1e4},
     # attach matplotlib figures (off by default)
     "make_figures": True,
+    # name the inputs and outputs, so the report says "log10 dt", not "feature 3"
+    "feature_names": ["T", "p", "log10 dt"],
+    "output_names": ["y1", "y2", "y3"],
 }
 ```
 

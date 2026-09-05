@@ -71,6 +71,20 @@ def predictions(context: dict[str, Any]) -> tuple[np.ndarray | None, Any, str | 
     return y_pred, std if std is not None else tuple_std, error
 
 
+def names(context: dict[str, Any], key: str, n: int, default: str) -> tuple[list[str], str | None]:
+    """Names from ``metadata[key]`` when there are exactly ``n``, else ``"<default> j"``.
+
+    The second value is a note for the report when the count does not match.
+    """
+    given = (context.get("metadata") or {}).get(key)
+    fallback = [f"{default} {j}" for j in range(n)]
+    if given is None:
+        return fallback, None
+    if len(given) != n:
+        return fallback, f"{key} has {len(given)} entries for {n} {default}s; using indices"
+    return [str(s) for s in given], None
+
+
 def nn_distances(
     a: np.ndarray, b: np.ndarray, *, exclude_self: bool = False, block: int = 2_000_000
 ) -> tuple[np.ndarray, np.ndarray]:

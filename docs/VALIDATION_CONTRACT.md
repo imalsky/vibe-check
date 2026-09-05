@@ -117,3 +117,5 @@ what it needs returns `SKIP`. Checks record the thresholds they used in
 | `export`                     | `export.roundtrip`      | `{"atol", "rtol", "warn_frac"}`                                   |
 | `speed`                      | `speed.inference`       | `{"min_throughput", "max_latency_s", "warmup", "repeats"}`        |
 | `make_figures`               | all viz-capable checks  | set `True` to attach matplotlib figures (off by default)          |
+| `feature_names`              | `distribution.coverage`, `distribution.drift`, `error.by_input` | one name per input feature; reports use them instead of `feature 3` |
+| `output_names`               | `error.pointwise`       | one name per output channel (axis 1 of `(n, C, H, W)`, else per output value) |

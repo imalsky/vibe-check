@@ -94,3 +94,13 @@ def test_by_input_skips_when_no_feature_varies():
     x, y, _ = _data(7)
     result = error.by_input(X_test=np.full_like(x, 7.0), y_test=y, predict=lambda xx: y)
     assert result.status is vc.Status.SKIP
+
+
+def test_by_input_names_the_feature_when_told():
+    x, y, rng = _data(8)
+    y_hat = y + rng.normal(0.0, 0.05, size=y.shape)
+    y_hat[x[:, 2] > np.quantile(x[:, 2], 0.9)] += 2.0
+    meta = {"feature_names": ["pressure", "temperature", "log10 dt"]}
+    result = error.by_input(X_test=x, y_test=y, predict=lambda xx: y_hat, metadata=meta)
+    assert result.status is vc.Status.FAIL
+    assert "log10 dt in [" in result.summary
