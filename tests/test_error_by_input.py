@@ -78,3 +78,19 @@ def test_by_input_is_registered():
 
     names = [getattr(f, "check_name", f.__name__) for f in core._REGISTERED_CHECKS]
     assert names.index("error.by_input") == names.index("error.field") + 1
+
+
+def test_by_input_ignores_a_constant_feature():
+    # A held-fixed knob puts every row in one bin; there is no "rest" to compare against.
+    x, y, rng = _data(6)
+    x = np.column_stack([x, np.full(len(x), 7.0)])
+    y_hat = y + rng.normal(0.0, 0.05, size=y.shape)
+    result = error.by_input(X_test=x, y_test=y, predict=lambda xx: y_hat)
+    assert result.status is vc.Status.PASS
+    assert "feature 3" not in result.details
+
+
+def test_by_input_skips_when_no_feature_varies():
+    x, y, _ = _data(7)
+    result = error.by_input(X_test=np.full_like(x, 7.0), y_test=y, predict=lambda xx: y)
+    assert result.status is vc.Status.SKIP

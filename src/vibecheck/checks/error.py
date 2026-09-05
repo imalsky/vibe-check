@@ -547,10 +547,10 @@ def by_input(**context: Any) -> CheckResult:
         centers, curve = [], []
         for b in range(n_bins):
             m = which == b
-            if not m.any():
+            if not m.any() or m.all():  # a bin holding every row is not a region
                 continue
             rmse_bin = float(np.sqrt(sq[m].mean()))
-            rmse_rest = float(np.sqrt(sq[~m].mean())) if (~m).any() else float("nan")
+            rmse_rest = float(np.sqrt(sq[~m].mean()))
             if rmse_rest > 0:
                 ratio = rmse_bin / rmse_rest
             else:
@@ -569,6 +569,8 @@ def by_input(**context: Any) -> CheckResult:
             )
         if worst is None or best[0] > worst[0]:
             worst = best
+    if worst is None:
+        return skip(name, "no input feature varies enough to bin the error")
     ratio, j, low, high, rmse_bin, rmse_rest = worst
     label = labels[j]
     metrics = {
