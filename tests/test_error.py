@@ -184,3 +184,13 @@ def test_pointwise_lists_the_worst_channels_of_a_wide_output():
     assert lines[0] == "Worst 10 of 30 channels by RMSE:"
     assert lines[1].startswith("- channel 7: 3")
     assert len(lines) == 11
+
+
+def test_pointwise_has_no_channel_table_for_a_declared_1d_field():
+    rng = np.random.default_rng(14)
+    y = rng.normal(size=(50, 64))  # grid points, not channels
+    result = error.pointwise(
+        X_test=np.zeros((50, 1)), y_test=y, predict=lambda xx: y + 1e-3,
+        metadata={"error_field": {"is_field": True}},
+    )
+    assert "channel" not in result.details

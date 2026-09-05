@@ -16,7 +16,7 @@ vibecheck 0.1.0; numpy 2.5.2; 2026-09-05; rows: train 700, val 150, test 150; in
 | error.by_input | PASS | error is spread evenly across the inputs (worst bin 1.5x the rest, overall RMSE 0.00157) |
 | model.determinism | PASS | predict is repeatable and independent of the batch size |
 | export.roundtrip | PASS | exported model matches in-memory model (max abs diff 0) |
-| speed.inference | PASS | within budget: 5532 samples/s, 0.000181s/sample |
+| speed.inference | PASS | within budget: 4455 samples/s, 0.000224s/sample |
 | constraints.physical | SKIP | skipped: need metadata['constraints'] and predictions (predict with X_test, or y_pred) |
 
 ## calibration.coverage - WARN
@@ -90,18 +90,6 @@ RMSE 0.001574, skill 0.99
 - `r2`: 1
 - `skill_vs_mean_baseline`: 0.9935
 - `warn_skill`: 0.5
-
-Worst 10 of 64 channels by RMSE:
-- channel 38: 0.002098
-- channel 41: 0.002017
-- channel 37: 0.001848
-- channel 40: 0.001846
-- channel 55: 0.001837
-- channel 63: 0.001775
-- channel 25: 0.001772
-- channel 36: 0.001767
-- channel 27: 0.001744
-- channel 52: 0.001733
 
 (2 figures attached; see the HTML report)
 
@@ -185,11 +173,11 @@ exported model matches in-memory model (max abs diff 0)
 - `rtol`: 0.001
 
 ## speed.inference - PASS
-within budget: 5532 samples/s, 0.000181s/sample
+within budget: 4455 samples/s, 0.000224s/sample
 
-- `median_batch_seconds`: 0.02711
-- `throughput_samples_per_s`: 5532
-- `latency_per_sample_s`: 0.0001808
+- `median_batch_seconds`: 0.03367
+- `throughput_samples_per_s`: 4455
+- `latency_per_sample_s`: 0.0002244
 - `n_samples`: 150
 - `min_throughput`: 100
 

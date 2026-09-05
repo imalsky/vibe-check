@@ -34,7 +34,11 @@ def pointwise(**context: Any) -> CheckResult:
     A prediction is reshaped to ``y_test``'s shape only when the two shapes
     agree after dropping size-1 axes. The training-mean baseline is used only
     when ``y_train`` has the same per-sample shape as ``y_test``; otherwise
-    skill falls back to R^2 and the details say so.
+    skill falls back to R^2 and the details say so. A per-channel RMSE table
+    follows for a vector output (every channel up to 20, else the ten worst)
+    and for the channel axis of a ``(n, C, H, W)`` output; a ``(n, L)`` output
+    declared a field with ``metadata['error_field']['is_field']`` gets none,
+    since its columns are grid points.
 
     Needs ``predict``, ``X_test``, and ``y_test``; SKIPs otherwise. Set
     ``metadata['make_figures'] = True`` for a predicted-vs-true scatter and a
@@ -115,7 +119,10 @@ def pointwise(**context: Any) -> CheckResult:
             ((y_hat.reshape(y_true.shape[0], -1) - y_true.reshape(y_true.shape[0], -1)) ** 2)
             .mean(axis=0)
         )
-    if n_ch > 1 and (n_ch <= 20 or y_true.ndim == 2):
+    # Columns of a (n, C) output are channels unless it is declared a 1-D field (grid
+    # points, which error.field covers); a (n, C, H, W) output has its channels on axis 1.
+    vector = y_true.ndim == 2 and not (metadata.get("error_field") or {}).get("is_field", False)
+    if n_ch > 1 and (vector or y_true.ndim >= 4):
         # Every channel when there are few; for a wide vector output, the ten worst.
         channels, note = names(context, "output_names", n_ch, "channel")
         order = range(n_ch) if n_ch <= 20 else np.argsort(-per_ch)[:10]
