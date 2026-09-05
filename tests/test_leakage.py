@@ -179,3 +179,21 @@ def test_normalization_ignores_constant_features():
         metadata={"normalization": {"mean": x_all.mean(axis=0), "std": std_full}},
     )
     assert result_full.status is vc.Status.FAIL
+
+
+def test_normalization_accepts_unbiased_std():
+    # torch.std and pandas default to ddof=1; at small n that differs from numpy's ddof=0.
+    rng = np.random.default_rng(8)
+    x_train = rng.normal(0.0, 1.0, size=(100, 3))
+    x_test = rng.normal(0.5, 1.2, size=(200, 3))
+    norm = {"mean": x_train.mean(axis=0), "std": x_train.std(axis=0, ddof=1)}
+    result = leakage.normalization(
+        X_train=x_train, X_test=x_test, metadata={"normalization": norm}
+    )
+    assert result.status is vc.Status.PASS
+    x_all = np.concatenate([x_train, x_test], axis=0)
+    norm_full = {"mean": x_all.mean(axis=0), "std": x_all.std(axis=0, ddof=1)}
+    result_full = leakage.normalization(
+        X_train=x_train, X_test=x_test, metadata={"normalization": norm_full}
+    )
+    assert result_full.status is vc.Status.FAIL

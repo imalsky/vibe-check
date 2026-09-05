@@ -33,7 +33,8 @@ def normalization(**context: Any) -> CheckResult:
     split to compare against. The mean gap is scaled by the reference
     standard deviation and the std gap is relative to the reference std; the
     provided statistics count as a match when the combined distance is under
-    ``metadata['normalization']['rtol']`` (default ``1e-3``).
+    ``metadata['normalization']['rtol']`` (default ``1e-3``). A std computed
+    with ddof 0 or 1 both count.
     """
     name = "leakage.normalization"
     metadata = context.get("metadata") or {}
@@ -69,10 +70,18 @@ def normalization(**context: Any) -> CheckResult:
 
     rtol = float(norm.get("rtol", 1e-3))
     mean_provided, std_provided = mean_provided.ravel(), std_provided.ravel()
-    train_mean, train_std = x_train.mean(axis=axes).ravel(), x_train.std(axis=axes).ravel()
-    full_mean, full_std = x_all.mean(axis=axes).ravel(), x_all.std(axis=axes).ravel()
-    d_train = _stat_distance(mean_provided, std_provided, train_mean, train_std)
-    d_full = _stat_distance(mean_provided, std_provided, full_mean, full_std)
+
+    def distance(x):
+        # The std may have been computed with ddof 0 (numpy, sklearn) or 1 (torch, pandas).
+        return min(
+            _stat_distance(
+                mean_provided, std_provided,
+                x.mean(axis=axes).ravel(), x.std(axis=axes, ddof=ddof).ravel(),
+            )
+            for ddof in (0, 1)
+        )
+
+    d_train, d_full = distance(x_train), distance(x_all)
     metrics = {
         "rel_distance_to_train_stats": d_train,
         "rel_distance_to_full_stats": d_full,
