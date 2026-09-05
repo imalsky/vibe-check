@@ -24,8 +24,9 @@ predict: Callable[[ArrayLike], ArrayLike]   # X -> y_hat, batched
 
 It may also return `(mean, std)`. The orchestrator calls it once on
 `X_test`, converts torch or jax outputs to numpy, and shares the result with
-every check; `speed.inference` times it separately. Saved predictions for
-`X_test` can be passed as `y_pred` in place of `predict`.
+every check; `model.determinism` calls it twice more and `speed.inference`
+times it separately. Saved predictions for `X_test` can be passed as
+`y_pred` in place of `predict`.
 
 Also, optionally, the arrays used to build and evaluate it:
 
@@ -74,7 +75,7 @@ per-check listing.
 
 ## The core checks
 
-The eleven checks:
+The twelve checks:
 
 | id                        | detects                                                        |
 |---------------------------|---------------------------------------------------------------|
@@ -87,6 +88,7 @@ The eleven checks:
 | `error.by_input`          | error concentrated in one region of input space               |
 | `calibration.coverage`    | stated uncertainty vs empirical coverage (Gaussian intervals) |
 | `constraints.physical`    | conservation, positivity, monotonicity, symmetry, bounds      |
+| `model.determinism`       | outputs that change between calls or with the batch size      |
 | `export.roundtrip`        | exported model output matches in-memory model                 |
 | `speed.inference`         | throughput / latency vs a user-set budget                     |
 
@@ -115,6 +117,7 @@ what it needs returns `SKIP`. Checks record the thresholds they used in
 | `constraints_config`         | `constraints.physical`  | `{"fail_frac"}`                                                   |
 | `exported_predict`           | `export.roundtrip`      | a callable `X -> y_hat` for the exported model                    |
 | `export`                     | `export.roundtrip`      | `{"atol", "rtol", "warn_frac"}`                                   |
+| `determinism`                | `model.determinism`     | `{"atol", "rtol", "warn_frac"}`                                   |
 | `speed`                      | `speed.inference`       | `{"min_throughput", "max_latency_s", "warmup", "repeats"}`        |
 | `make_figures`               | all viz-capable checks  | set `True` to attach matplotlib figures (off by default)          |
 | `feature_names`              | `distribution.coverage`, `distribution.drift`, `error.by_input` | one name per input feature; reports use them instead of `feature 3` |

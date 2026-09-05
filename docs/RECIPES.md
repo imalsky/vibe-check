@@ -3,7 +3,7 @@
 Short wrappers that turn a model into the `predict` callable vibe-check
 needs, and the `metadata` that turns on each check. `predict` takes a numpy
 batch and returns a numpy, torch, or jax batch; vibe-check converts the
-result and calls it once on `X_test`.
+result, and one call on `X_test` is shared by the checks.
 
 ## Wrapping a model as `predict`
 
@@ -115,8 +115,9 @@ report = vc.check(
 )
 ```
 
-`export.roundtrip` and `speed.inference` need the model and report SKIP;
-the rest run from numpy. This is the path for a CI runner without a GPU or
+`model.determinism`, `export.roundtrip`, and `speed.inference` need the model
+and report SKIP; the rest run from numpy. This is the path for a CI runner
+without a GPU or
 the training framework, and for a reviewer who has the arrays but not the
 weights.
 

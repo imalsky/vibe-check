@@ -27,7 +27,8 @@ and the data splits: `X_train`, `y_train`, `X_test`, `y_test`, and optionally
 `X_val`, `y_val`. `predict` is called once on `X_test` and the result is
 shared by the checks. If you have saved predictions for `X_test`, pass them
 as `y_pred` instead of `predict`; the error, calibration, constraint, and
-export checks then run without the model, and the speed check reports SKIP.
+export checks then run without the model, and the determinism and speed
+checks report SKIP.
 Everything else goes in an optional `metadata` dict and turns on more
 checks.
 
@@ -128,7 +129,8 @@ two files so a reviewer can read them without rerunning:
 
 If the model needs a GPU or a framework the runner does not have, save the
 test-set predictions once and pass them as `y_pred`; the checks that need
-the model to run (export, speed) report SKIP and the rest run from numpy.
+the model to run (determinism, export, speed) report SKIP and the rest run
+from numpy.
 
 ## Turning on more checks
 

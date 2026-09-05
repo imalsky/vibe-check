@@ -7,7 +7,7 @@ usually judged by its average test error. That number can hide problems: the
 model may be extrapolating outside its training data, the preprocessing may
 have leaked test data, or the outputs may break a physical constraint.
 vibe-check takes a `predict` function (or saved predictions) and your data
-splits, runs eleven checks, and writes a report that someone who did not
+splits, runs twelve checks, and writes a report that someone who did not
 train the model can read.
 
 This work is supported by the US Research Software Sustainability Institute
@@ -113,6 +113,7 @@ right, predicted against true across the whole test set.
 | `error.by_input` | where in input space the error concentrates: the worst quantile bin against the rest |
 | `calibration.coverage` | stated uncertainty vs observed coverage of 1, 2, and 3 sigma intervals |
 | `constraints.physical` | conservation, positivity, monotonicity, symmetry, bounds |
+| `model.determinism` | outputs that change between calls or with the batch size: dropout or batch-norm left in training mode |
 | `export.roundtrip` | whether an exported model reproduces the in-memory one |
 | `speed.inference` | throughput and latency against a stated budget |
 

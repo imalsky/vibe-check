@@ -15,10 +15,11 @@ First functional release.
   `(mean, std)` pair. Saved predictions can be passed as `y_pred` instead of
   `predict`, and `skip` leaves out checks by name. A check that raises is
   recorded as ERROR. Unknown top-level `metadata` keys warn.
-- Eleven checks: `leakage.normalization`, `leakage.split_overlap`,
+- Twelve checks: `leakage.normalization`, `leakage.split_overlap`,
   `distribution.coverage`, `distribution.drift`, `error.pointwise`,
   `error.field`, `error.by_input`, `calibration.coverage`,
-  `constraints.physical`, `export.roundtrip`, `speed.inference`. Each returns
+  `constraints.physical`, `model.determinism`, `export.roundtrip`,
+  `speed.inference`. Each returns
   SKIP when its inputs are missing and reads its thresholds from `metadata`.
   The distribution checks scale their default thresholds with sample size
   and feature count; coverage switches to nearest-neighbour distances when

@@ -361,6 +361,7 @@ _METADATA_KEYS: dict[str, set[str] | None] = {
     "constraints_config": {"fail_frac"},
     "exported_predict": None,
     "export": {"atol", "rtol", "warn_frac"},
+    "determinism": {"atol", "rtol", "warn_frac"},
     "speed": {"min_throughput", "max_latency_s", "warmup", "repeats"},
     "make_figures": None,
     "feature_names": None,
@@ -410,8 +411,9 @@ def check(
     ``predict`` maps a batch of inputs to a batch of outputs: numpy in, and
     numpy, torch, or jax out. It may return ``(mean, std)`` to supply a
     predictive uncertainty. It is called once on ``X_test`` and the result is
-    shared by the checks; ``speed.inference`` times it separately. ``y_pred``
-    gives saved predictions for ``X_test`` instead, so the error, calibration,
+    shared by the checks; ``model.determinism`` calls it twice more and
+    ``speed.inference`` times it separately. ``y_pred`` gives saved
+    predictions for ``X_test`` instead, so the error, calibration,
     constraint, and export checks run without the model in memory.
 
     The data splits and ``metadata`` are optional. A check whose inputs were
@@ -438,6 +440,7 @@ def check(
       ``{"fail_frac"}`` (constraints.physical)
     - ``exported_predict``: a callable for the exported model, and
       ``export``: ``{"atol", "rtol", "warn_frac"}`` (export.roundtrip)
+    - ``determinism``: ``{"atol", "rtol", "warn_frac"}`` (model.determinism)
     - ``speed``: ``{"min_throughput", "max_latency_s", "warmup", "repeats"}``
       (speed.inference)
     - ``make_figures``: ``True`` to attach matplotlib figures (every check
@@ -520,6 +523,7 @@ def _register_default_checks() -> None:
         error,
         export,
         leakage,
+        model,
         speed,
     )
 
@@ -534,6 +538,7 @@ def _register_default_checks() -> None:
             error.by_input,
             calibration.coverage,
             constraints.physical,
+            model.determinism,
             export.roundtrip,
             speed.inference,
         ]
