@@ -3,7 +3,7 @@
   "run": {
     "vibecheck": "0.1.0",
     "numpy": "2.5.2",
-    "timestamp": "2026-09-01T19:53:19Z",
+    "timestamp": "2026-09-05T21:50:24Z",
     "splits": {
       "train": 400,
       "val": 100,
@@ -27,7 +27,7 @@
       "action": "",
       "metrics": {
         "rel_distance_to_train_stats": 0.0,
-        "rel_distance_to_full_stats": 0.021862112490803828,
+        "rel_distance_to_full_stats": 0.021842321104191396,
         "rtol": 0.001
       },
       "details": ""
@@ -161,6 +161,21 @@
       "details": "- pressure_nonneg: 0/102400 violations (fraction 0, max magnitude 0)"
     },
     {
+      "name": "model.determinism",
+      "status": "pass",
+      "summary": "predict is repeatable and independent of the batch size",
+      "action": "",
+      "metrics": {
+        "atol": 0.0001,
+        "rtol": 0.001,
+        "repeat_fraction_mismatched": 0.0,
+        "repeat_max_abs_difference": 0.0,
+        "batch_fraction_mismatched": 0.0,
+        "batch_max_abs_difference": 0.0
+      },
+      "details": ""
+    },
+    {
       "name": "export.roundtrip",
       "status": "pass",
       "summary": "exported model matches in-memory model (max abs diff 0)",
@@ -177,12 +192,12 @@
     {
       "name": "speed.inference",
       "status": "pass",
-      "summary": "within budget: 781 samples/s, 0.00128s/sample",
+      "summary": "within budget: 928 samples/s, 0.00108s/sample",
       "action": "",
       "metrics": {
-        "median_batch_seconds": 0.12799062501289882,
-        "throughput_samples_per_s": 781.3072245715033,
-        "latency_per_sample_s": 0.0012799062501289882,
+        "median_batch_seconds": 0.10778383299475536,
+        "throughput_samples_per_s": 927.7829264511857,
+        "latency_per_sample_s": 0.0010778383299475537,
         "n_samples": 100.0,
         "min_throughput": 100.0
       },

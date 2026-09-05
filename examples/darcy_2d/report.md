@@ -2,7 +2,7 @@
 
 Overall: **PASS**
 
-vibecheck 0.1.0; numpy 2.5.2; 2026-09-01; rows: train 400, val 100, test 100; input (32, 32), output (32, 32)
+vibecheck 0.1.0; numpy 2.5.2; 2026-09-05; rows: train 400, val 100, test 100; input (32, 32), output (32, 32)
 
 | check | status | summary |
 | --- | --- | --- |
@@ -15,14 +15,15 @@ vibecheck 0.1.0; numpy 2.5.2; 2026-09-01; rows: train 400, val 100, test 100; in
 | error.by_input | PASS | error is spread evenly across the inputs (worst bin 1.3x the rest, overall RMSE 0.00076) |
 | calibration.coverage | PASS | stated uncertainty is well calibrated (coverage gap 0.02) |
 | constraints.physical | PASS | all declared physical constraints satisfied |
+| model.determinism | PASS | predict is repeatable and independent of the batch size |
 | export.roundtrip | PASS | exported model matches in-memory model (max abs diff 0) |
-| speed.inference | PASS | within budget: 781 samples/s, 0.00128s/sample |
+| speed.inference | PASS | within budget: 928 samples/s, 0.00108s/sample |
 
 ## leakage.normalization - PASS
 normalization statistics match the train-only statistics
 
 - `rel_distance_to_train_stats`: 0
-- `rel_distance_to_full_stats`: 0.02186
+- `rel_distance_to_full_stats`: 0.02184
 - `rtol`: 0.001
 
 ## leakage.split_overlap - PASS
@@ -144,6 +145,16 @@ all declared physical constraints satisfied
 
 - pressure_nonneg: 0/102400 violations (fraction 0, max magnitude 0)
 
+## model.determinism - PASS
+predict is repeatable and independent of the batch size
+
+- `atol`: 0.0001
+- `rtol`: 0.001
+- `repeat_fraction_mismatched`: 0
+- `repeat_max_abs_difference`: 0
+- `batch_fraction_mismatched`: 0
+- `batch_max_abs_difference`: 0
+
 ## export.roundtrip - PASS
 exported model matches in-memory model (max abs diff 0)
 
@@ -154,10 +165,10 @@ exported model matches in-memory model (max abs diff 0)
 - `rtol`: 0.001
 
 ## speed.inference - PASS
-within budget: 781 samples/s, 0.00128s/sample
+within budget: 928 samples/s, 0.00108s/sample
 
-- `median_batch_seconds`: 0.128
-- `throughput_samples_per_s`: 781.3
-- `latency_per_sample_s`: 0.00128
+- `median_batch_seconds`: 0.1078
+- `throughput_samples_per_s`: 927.8
+- `latency_per_sample_s`: 0.001078
 - `n_samples`: 100
 - `min_throughput`: 100

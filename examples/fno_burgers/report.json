@@ -3,7 +3,7 @@
   "run": {
     "vibecheck": "0.1.0",
     "numpy": "2.5.2",
-    "timestamp": "2026-09-01T19:48:48Z",
+    "timestamp": "2026-09-05T21:49:10Z",
     "splits": {
       "train": 700,
       "val": 150,
@@ -25,7 +25,7 @@
       "action": "",
       "metrics": {
         "rel_distance_to_train_stats": 0.0,
-        "rel_distance_to_full_stats": 0.007849768159323242,
+        "rel_distance_to_full_stats": 0.00783866357618975,
         "rtol": 0.001
       },
       "details": ""
@@ -85,7 +85,7 @@
         "skill_vs_mean_baseline": 0.993503338999997,
         "warn_skill": 0.5
       },
-      "details": ""
+      "details": "Worst 10 of 64 channels by RMSE:\n- channel 38: 0.002098\n- channel 41: 0.002017\n- channel 37: 0.001848\n- channel 40: 0.001846\n- channel 55: 0.001837\n- channel 63: 0.001775\n- channel 25: 0.001772\n- channel 36: 0.001767\n- channel 27: 0.001744\n- channel 52: 0.001733"
     },
     {
       "name": "error.field",
@@ -157,6 +157,21 @@
       "details": ""
     },
     {
+      "name": "model.determinism",
+      "status": "pass",
+      "summary": "predict is repeatable and independent of the batch size",
+      "action": "",
+      "metrics": {
+        "atol": 0.0001,
+        "rtol": 0.001,
+        "repeat_fraction_mismatched": 0.0,
+        "repeat_max_abs_difference": 0.0,
+        "batch_fraction_mismatched": 0.0,
+        "batch_max_abs_difference": 5.922033002869753e-08
+      },
+      "details": ""
+    },
+    {
       "name": "export.roundtrip",
       "status": "pass",
       "summary": "exported model matches in-memory model (max abs diff 0)",
@@ -173,12 +188,12 @@
     {
       "name": "speed.inference",
       "status": "pass",
-      "summary": "within budget: 4286 samples/s, 0.000233s/sample",
+      "summary": "within budget: 5532 samples/s, 0.000181s/sample",
       "action": "",
       "metrics": {
-        "median_batch_seconds": 0.03499841701705009,
-        "throughput_samples_per_s": 4285.90812912838,
-        "latency_per_sample_s": 0.00023332278011366724,
+        "median_batch_seconds": 0.02711279201321304,
+        "throughput_samples_per_s": 5532.443871029572,
+        "latency_per_sample_s": 0.00018075194675475358,
         "n_samples": 150.0,
         "min_throughput": 100.0
       },

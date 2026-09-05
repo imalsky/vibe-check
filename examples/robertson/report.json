@@ -3,7 +3,7 @@
   "run": {
     "vibecheck": "0.1.0",
     "numpy": "2.5.2",
-    "timestamp": "2026-09-01T19:42:03Z",
+    "timestamp": "2026-09-05T21:48:12Z",
     "splits": {
       "train": 4452,
       "val": 954,
@@ -25,7 +25,7 @@
       "action": "",
       "metrics": {
         "rel_distance_to_train_stats": 0.0,
-        "rel_distance_to_full_stats": 0.026536961413341283,
+        "rel_distance_to_full_stats": 0.026515220231546344,
         "rtol": 0.001
       },
       "details": ""
@@ -34,7 +34,7 @@
       "name": "leakage.split_overlap",
       "status": "warn",
       "summary": "1401 near-duplicate row(s) across splits (standardized distance < 0.001)",
-      "action": "Split by trajectory, run, or parameter set rather than by row, so neighbouring states do not straddle the splits.",
+      "action": "Split by trajectory, run, or parameter set rather than by row, so neighbouring states do not straddle the splits. If the splits already are, the shared states are where the trajectories converge; say so in the model's documentation.",
       "metrics": {
         "exact_duplicate_rows": 0.0,
         "near_duplicate_rows": 1401.0,
@@ -70,7 +70,7 @@
         "warn_ks": 0.1,
         "fail_ks": 0.2
       },
-      "details": "- train vs X_val: max KS 0.189 at feature 2\n- train vs X_test: max KS 0.192 at feature 2"
+      "details": "- train vs X_val: max KS 0.189 at y3\n- train vs X_test: max KS 0.192 at y3"
     },
     {
       "name": "error.pointwise",
@@ -85,12 +85,12 @@
         "skill_vs_mean_baseline": 0.9931778021789709,
         "warn_skill": 0.5
       },
-      "details": "Per-channel RMSE:\n- channel 0: 0.001791\n- channel 1: 8.041e-08\n- channel 2: 0.001837"
+      "details": "Per-channel RMSE:\n- y1: 0.001791\n- y2: 8.041e-08\n- y3: 0.001837"
     },
     {
       "name": "error.field",
       "status": "skip",
-      "summary": "skipped: output is not a spatial field (field size 3); set metadata['error_field']['is_field'] = True to force it",
+      "summary": "skipped: output with per-sample shape (3,) is not treated as a spatial field; set metadata['error_field']['is_field'] = True if it is one (a 1-D profile, say)",
       "action": "",
       "metrics": {},
       "details": ""
@@ -98,7 +98,7 @@
     {
       "name": "error.by_input",
       "status": "warn",
-      "summary": "error is uneven: feature 3 in [0.167, 1.17] has RMSE 0.00284, 2.3x the rest",
+      "summary": "error is uneven: log10 dt in [0.167, 1.17] has RMSE 0.00284, 2.3x the rest",
       "action": "Add training data in that input region, or state it as outside the valid domain.",
       "metrics": {
         "overall_rmse": 0.0014809517624155024,
@@ -112,7 +112,7 @@
         "warn_ratio": 2.0,
         "fail_ratio": 3.0
       },
-      "details": "- feature 0: worst bin [0.339, 0.518], RMSE 0.00267, 2.1x the rest\n- feature 1: worst bin [3.75e-06, 4.23e-06], RMSE 0.00221, 1.6x the rest\n- feature 2: worst bin [0.482, 0.661], RMSE 0.00267, 2.1x the rest\n- feature 3: worst bin [0.167, 1.17], RMSE 0.00284, 2.3x the rest"
+      "details": "- y1: worst bin [0.339, 0.518], RMSE 0.00267, 2.1x the rest\n- y2: worst bin [3.75e-06, 4.23e-06], RMSE 0.00221, 1.6x the rest\n- y3: worst bin [0.482, 0.661], RMSE 0.00267, 2.1x the rest\n- log10 dt: worst bin [0.167, 1.17], RMSE 0.00284, 2.3x the rest"
     },
     {
       "name": "calibration.coverage",
@@ -135,6 +135,21 @@
       "details": "- species_nonneg: 0/2862 violations (fraction 0, max magnitude 1.23e-07)\n- mass_conservation: 0/954 violations (fraction 0, max magnitude 0.00142)"
     },
     {
+      "name": "model.determinism",
+      "status": "pass",
+      "summary": "predict is repeatable and independent of the batch size",
+      "action": "",
+      "metrics": {
+        "atol": 0.0001,
+        "rtol": 0.001,
+        "repeat_fraction_mismatched": 0.0,
+        "repeat_max_abs_difference": 0.0,
+        "batch_fraction_mismatched": 0.0,
+        "batch_max_abs_difference": 0.0
+      },
+      "details": ""
+    },
+    {
       "name": "export.roundtrip",
       "status": "pass",
       "summary": "exported model matches in-memory model (max abs diff 6.41e-08)",
@@ -151,12 +166,12 @@
     {
       "name": "speed.inference",
       "status": "pass",
-      "summary": "within budget: 1206387 samples/s, 8.29e-07s/sample",
+      "summary": "within budget: 1645063 samples/s, 6.08e-07s/sample",
       "action": "",
       "metrics": {
-        "median_batch_seconds": 0.0007907910039648414,
-        "throughput_samples_per_s": 1206387.0165655233,
-        "latency_per_sample_s": 8.28921387803817e-07,
+        "median_batch_seconds": 0.0005799169884994626,
+        "throughput_samples_per_s": 1645063.033018706,
+        "latency_per_sample_s": 6.078794428715541e-07,
         "n_samples": 954.0,
         "min_throughput": 10000.0
       },

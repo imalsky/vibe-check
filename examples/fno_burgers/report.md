@@ -2,7 +2,7 @@
 
 Overall: **WARN**
 
-vibecheck 0.1.0; numpy 2.5.2; 2026-09-01; rows: train 700, val 150, test 150; input (64,), output (64,)
+vibecheck 0.1.0; numpy 2.5.2; 2026-09-05; rows: train 700, val 150, test 150; input (64,), output (64,)
 
 | check | status | summary |
 | --- | --- | --- |
@@ -14,15 +14,33 @@ vibecheck 0.1.0; numpy 2.5.2; 2026-09-01; rows: train 700, val 150, test 150; in
 | error.pointwise | PASS | RMSE 0.001574, skill 0.99 |
 | error.field | PASS | mean field error 0.6%, skill 0.99 |
 | error.by_input | PASS | error is spread evenly across the inputs (worst bin 1.5x the rest, overall RMSE 0.00157) |
+| model.determinism | PASS | predict is repeatable and independent of the batch size |
 | export.roundtrip | PASS | exported model matches in-memory model (max abs diff 0) |
-| speed.inference | PASS | within budget: 4286 samples/s, 0.000233s/sample |
+| speed.inference | PASS | within budget: 5532 samples/s, 0.000181s/sample |
 | constraints.physical | SKIP | skipped: need metadata['constraints'] and predictions (predict with X_test, or y_pred) |
+
+## calibration.coverage - WARN
+coverage gap 0.09 above the warn tolerance, intervals too wide
+
+Next: Shrink the predictive std, or calibrate it on validation residuals; the intervals are wider than the errors need.
+
+- `empirical_coverage_1sigma`: 0.775
+- `empirical_coverage_2sigma`: 0.9382
+- `empirical_coverage_3sigma`: 0.978
+- `nominal_coverage_1sigma`: 0.6827
+- `nominal_coverage_2sigma`: 0.9545
+- `nominal_coverage_3sigma`: 0.9973
+- `max_abs_coverage_deviation`: 0.09231
+- `warn_tol`: 0.07
+- `fail_tol`: 0.15
+
+(1 figure attached; see the HTML report)
 
 ## leakage.normalization - PASS
 normalization statistics match the train-only statistics
 
 - `rel_distance_to_train_stats`: 0
-- `rel_distance_to_full_stats`: 0.00785
+- `rel_distance_to_full_stats`: 0.007839
 - `rtol`: 0.001
 
 ## leakage.split_overlap - PASS
@@ -72,6 +90,18 @@ RMSE 0.001574, skill 0.99
 - `r2`: 1
 - `skill_vs_mean_baseline`: 0.9935
 - `warn_skill`: 0.5
+
+Worst 10 of 64 channels by RMSE:
+- channel 38: 0.002098
+- channel 41: 0.002017
+- channel 37: 0.001848
+- channel 40: 0.001846
+- channel 55: 0.001837
+- channel 63: 0.001775
+- channel 25: 0.001772
+- channel 36: 0.001767
+- channel 27: 0.001744
+- channel 52: 0.001733
 
 (2 figures attached; see the HTML report)
 
@@ -135,25 +165,15 @@ error is spread evenly across the inputs (worst bin 1.5x the rest, overall RMSE 
 
 (1 figure attached; see the HTML report)
 
-## calibration.coverage - WARN
-coverage gap 0.09 above the warn tolerance, intervals too wide
+## model.determinism - PASS
+predict is repeatable and independent of the batch size
 
-Next: Shrink the predictive std, or calibrate it on validation residuals; the intervals are wider than the errors need.
-
-- `empirical_coverage_1sigma`: 0.775
-- `empirical_coverage_2sigma`: 0.9382
-- `empirical_coverage_3sigma`: 0.978
-- `nominal_coverage_1sigma`: 0.6827
-- `nominal_coverage_2sigma`: 0.9545
-- `nominal_coverage_3sigma`: 0.9973
-- `max_abs_coverage_deviation`: 0.09231
-- `warn_tol`: 0.07
-- `fail_tol`: 0.15
-
-(1 figure attached; see the HTML report)
-
-## constraints.physical - SKIP
-skipped: need metadata['constraints'] and predictions (predict with X_test, or y_pred)
+- `atol`: 0.0001
+- `rtol`: 0.001
+- `repeat_fraction_mismatched`: 0
+- `repeat_max_abs_difference`: 0
+- `batch_fraction_mismatched`: 0
+- `batch_max_abs_difference`: 5.922e-08
 
 ## export.roundtrip - PASS
 exported model matches in-memory model (max abs diff 0)
@@ -165,10 +185,13 @@ exported model matches in-memory model (max abs diff 0)
 - `rtol`: 0.001
 
 ## speed.inference - PASS
-within budget: 4286 samples/s, 0.000233s/sample
+within budget: 5532 samples/s, 0.000181s/sample
 
-- `median_batch_seconds`: 0.035
-- `throughput_samples_per_s`: 4286
-- `latency_per_sample_s`: 0.0002333
+- `median_batch_seconds`: 0.02711
+- `throughput_samples_per_s`: 5532
+- `latency_per_sample_s`: 0.0001808
 - `n_samples`: 150
 - `min_throughput`: 100
+
+## constraints.physical - SKIP
+skipped: need metadata['constraints'] and predictions (predict with X_test, or y_pred)
