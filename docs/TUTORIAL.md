@@ -172,6 +172,7 @@ thresholds it used in its `metrics`. To leave a check out, name it in
 
 ## Next steps
 
-The [`examples/`](../examples) directory has three trained surrogates
-(Robertson kinetics, the Lorenz system, and an FNO on Burgers), each with a
-committed report. Use them as templates for your own model.
+The [`examples/`](../examples) directory has four trained surrogates
+(Robertson kinetics, the Lorenz system, an FNO on 1-D Burgers, and a 2-D FNO
+on Darcy flow), each with a committed report. Use them as templates for your
+own model.

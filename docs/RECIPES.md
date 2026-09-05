@@ -117,9 +117,8 @@ report = vc.check(
 
 `model.determinism`, `export.roundtrip`, and `speed.inference` need the model
 and report SKIP; the rest run from numpy. This is the path for a CI runner
-without a GPU or
-the training framework, and for a reviewer who has the arrays but not the
-weights.
+without a GPU or the training framework, and for a reviewer who has the
+arrays but not the weights.
 
 ## Leaving checks out
 

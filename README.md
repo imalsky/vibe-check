@@ -119,7 +119,7 @@ right, predicted against true across the whole test set.
 
 ## Worked examples
 
-Three small trained surrogates with committed reports, one per common shape
+Four small trained surrogates with committed reports, one per common shape
 of scientific ML model:
 
 - `examples/robertson`: Robertson stiff chemical kinetics, a state-to-state
