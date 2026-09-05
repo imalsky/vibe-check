@@ -13,6 +13,12 @@ the PyPI publish, and the Zenodo archive each wait for Isaac.
    integration. Zenodo archives each GitHub release and mints a DOI; it
    reads `CITATION.cff` for the metadata.
 
+The distribution name `vibe-check` is free on PyPI. The PyPI project
+`vibecheck` (KordingLab, a notebook feedback widget, last released in 2024)
+installs a top-level `vibecheck` package as well, so the two cannot share an
+environment: whichever is installed last overwrites the other's files. The
+import name is kept knowingly.
+
 ## Each release
 
 1. Run the checks and the examples on a clean tree:
