@@ -53,6 +53,7 @@ report = vc.check(
     metadata={
         "normalization": {"mean": u0_train.mean(0), "std": u0_train.std(0)},
         "speed": {"min_throughput": 1e4},
+        "error_field": {"is_field": True},  # the 64 output values are a 1-D field
         "make_figures": True,
     },
 )

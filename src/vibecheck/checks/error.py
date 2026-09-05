@@ -216,10 +216,12 @@ def field(**context: Any) -> CheckResult:
     baseline. Multi-channel fields ``(n, C, H, W)`` are pooled across
     channels here; ``error.pointwise`` reports the per-channel RMSE.
 
-    A field is assumed when the per-sample output has at least
-    ``metadata['error_field']['min_field_size']`` elements (default 16); set
-    ``metadata['error_field']['is_field']`` to force it on or off. Small
-    tabular outputs SKIP here (``error.pointwise`` covers them).
+    An output with two or more trailing axes, ``(n, H, W)`` or ``(n, C, H, W)``,
+    is taken as a field. A single trailing axis ``(n, L)`` is not, since it may
+    hold unrelated quantities; set ``metadata['error_field']['is_field']`` to
+    ``True`` when it is a 1-D field (a profile or a line), or to ``False`` to
+    turn the check off. Tabular outputs SKIP here (``error.pointwise`` covers
+    them).
 
     The check also splits the error by wavenumber. The power of the error
     field, summed over samples and channels, is compared with the power of
@@ -258,14 +260,12 @@ def field(**context: Any) -> CheckResult:
 
     y_true = y_test
     field_shape = y_true.shape[1:]
-    field_size = int(np.prod(field_shape)) if field_shape else 0
-    min_field = int(cfg.get("min_field_size", 16))
-    is_field = bool(cfg.get("is_field", field_size >= min_field))
-    if not is_field:
+    if not cfg.get("is_field", y_true.ndim >= 3):
         return skip(
             name,
-            f"output is not a spatial field (field size {field_size}); set "
-            "metadata['error_field']['is_field'] = True to force it",
+            f"output with per-sample shape {field_shape} is not treated as a spatial "
+            "field; set metadata['error_field']['is_field'] = True if it is one (a 1-D "
+            "profile, say)",
         )
 
     if y_hat.shape != y_true.shape:

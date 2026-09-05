@@ -45,6 +45,7 @@ report = vc.check(
     metadata={
         "normalization": {"mean": u0_train.mean(0), "std": u0_train.std(0)},
         "speed": {"min_throughput": 1e4},
+        "error_field": {"is_field": True},
     },
 )
 print(report)
@@ -55,7 +56,10 @@ report.to_html("report.html")
 `normalization` gives the leakage check the scaler statistics you applied, so
 it can tell whether they came from the training split alone. `speed` states a
 throughput budget, so "fast enough" has a number to compare against. Without
-these two keys the corresponding checks report SKIP.
+these two keys the corresponding checks report SKIP. `error_field` says the 64
+output values are a 1-D field; an output with a single trailing axis could
+just as well be unrelated quantities, so `error.field` does not guess and
+reports SKIP until told.
 
 `print(report)` lists one line per check. `to_markdown` writes the same
 listing with every metric. `to_html` writes a single self-contained page and,

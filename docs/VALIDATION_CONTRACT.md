@@ -107,7 +107,7 @@ what it needs returns `SKIP`. Checks record the thresholds they used in
 | `coverage`                   | `distribution.coverage` | `{"warn_frac", "fail_frac", "margin", "max_rows"}`                |
 | `drift`                      | `distribution.drift`    | `{"warn_ks", "fail_ks"}`                                          |
 | `error`                      | `error.pointwise`       | `{"max_rmse", "warn_skill"}`                                      |
-| `error_field`                | `error.field`           | `{"warn_pct", "fail_pct", "warn_high_band", "min_band_share", "max_rmse", "min_field_size", "is_field"}` |
+| `error_field`                | `error.field`           | `{"warn_pct", "fail_pct", "warn_high_band", "min_band_share", "max_rmse", "is_field"}` |
 | `error_by_input`             | `error.by_input`        | `{"n_bins", "warn_ratio", "fail_ratio"}`                          |
 | `predicted_std`              | `calibration.coverage`  | array aligned with `y_test`, or a scalar (or return `(mean, std)`)|
 | `calibration`                | `calibration.coverage`  | `{"warn_tol", "fail_tol"}`                                        |

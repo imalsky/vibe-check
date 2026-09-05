@@ -47,7 +47,7 @@ def test_field_warn_on_moderate_percent_error():
 
 def test_field_skips_small_tabular_output():
     rng = np.random.default_rng(4)
-    y = rng.normal(size=(40, 3))  # below the field-size threshold
+    y = rng.normal(size=(40, 3))  # one trailing axis: not a field unless is_field says so
     x = np.zeros((40, 2))
     result = error.field(X_test=x, y_test=y, predict=lambda xx: y)
     assert result.status is vc.Status.SKIP
@@ -76,7 +76,7 @@ def test_field_figure_for_1d_field():
     x = np.zeros((30, 2))
     result = error.field(
         X_test=x, y_test=y, y_train=y, predict=lambda xx: y + 1e-4,
-        metadata={"make_figures": True},
+        metadata={"make_figures": True, **_FIELD_1D},
     )
     assert len(result.figures) == 2  # field panel and spectrum
 
@@ -149,6 +149,23 @@ def test_field_figure_for_multichannel_2d_field():
     assert all(ax.images for ax in result.figures[0].axes[:3])  # three maps, not lines
 
 
+_FIELD_1D = {"error_field": {"is_field": True}}  # a (n, L) output is a field only when said so
+
+
+def test_field_needs_is_field_for_a_single_trailing_axis():
+    # Twenty columns could be species, not grid points: the check does not guess.
+    rng = np.random.default_rng(11)
+    y = np.abs(rng.normal(size=(300, 20)))
+    x = np.zeros((300, 2))
+    result = error.field(X_test=x, y_test=y, y_train=y, predict=lambda xx: y + 1e-4)
+    assert result.status is vc.Status.SKIP
+    assert "is_field" in result.summary
+    forced = error.field(
+        X_test=x, y_test=y, y_train=y, predict=lambda xx: y + 1e-4, metadata=_FIELD_1D
+    )
+    assert forced.status is vc.Status.PASS
+
+
 def _smooth_fields(seed, n=40, size=64, exponent=3.0):
     # Power-law fields: most of the energy sits at low wavenumbers.
     rng = np.random.default_rng(seed)
@@ -170,7 +187,9 @@ def test_field_reports_spectral_bands_and_warns_on_smoothing():
     y = _smooth_fields(20, exponent=1.75)
     y_smooth = _low_pass(y, 2.0 * y.shape[1] / 6.0)  # drop the high third
     x = np.zeros((y.shape[0], 2))
-    result = error.field(X_test=x, y_test=y, y_train=y, predict=lambda xx: y_smooth)
+    result = error.field(
+        X_test=x, y_test=y, y_train=y, predict=lambda xx: y_smooth, metadata=_FIELD_1D
+    )
     assert result.status is vc.Status.WARN
     assert "smoothed away" in result.summary
     assert result.metrics["spectral_rel_error_high"] > 0.9
@@ -189,7 +208,9 @@ def test_field_ignores_spurious_energy_in_an_empty_band():
     rng = np.random.default_rng(24)
     y_hat = y + 1e-3 * y.std() * rng.normal(size=y.shape)
     x = np.zeros((y.shape[0], 2))
-    result = error.field(X_test=x, y_test=y, y_train=y, predict=lambda xx: y_hat)
+    result = error.field(
+        X_test=x, y_test=y, y_train=y, predict=lambda xx: y_hat, metadata=_FIELD_1D
+    )
     assert result.status is vc.Status.PASS
     assert result.metrics["spectral_rel_error_high"] > 1.0
     assert result.metrics["spectral_energy_share_high"] < 1e-4
@@ -198,7 +219,9 @@ def test_field_ignores_spurious_energy_in_an_empty_band():
 def test_field_spectral_bands_are_small_for_an_accurate_surrogate():
     y = _smooth_fields(21)
     x = np.zeros((y.shape[0], 2))
-    result = error.field(X_test=x, y_test=y, y_train=y, predict=lambda xx: y * 1.001)
+    result = error.field(
+        X_test=x, y_test=y, y_train=y, predict=lambda xx: y * 1.001, metadata=_FIELD_1D
+    )
     assert result.status is vc.Status.PASS
     for band in ("low", "mid", "high"):
         assert result.metrics[f"spectral_rel_error_{band}"] < 0.01

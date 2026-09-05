@@ -115,8 +115,6 @@ def main():
         "predicted_std": predicted_std,
         "exported_predict": exported_predict,
         "speed": {"min_throughput": 1.0e4},
-        # Ordered trajectory output, not a spatial field.
-        "error_field": {"is_field": False},
         "make_figures": True,
     }
 

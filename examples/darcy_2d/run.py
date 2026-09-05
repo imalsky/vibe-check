@@ -192,7 +192,6 @@ def main():
         "constraints": [{"type": "positivity", "name": "pressure_nonneg", "tol": 1e-4}],
         "exported_predict": exported_predict,
         "speed": {"min_throughput": 1.0e2},
-        "error_field": {"is_field": True},
         "make_figures": True,
     }
 
