@@ -59,6 +59,17 @@ def test_unknown_metadata_key_warns():
         vc.check(predict=predict, X_test=np.zeros((4, 2)), metadata={"make_figures": False})
 
 
+def test_unknown_nested_metadata_key_warns():
+    def predict(x):
+        return np.asarray(x)
+
+    with pytest.warns(UserWarning, match=r"metadata\['drift'\].*'warn'.*fail_ks, warn_ks"):
+        vc.check(predict=predict, X_test=np.zeros((4, 2)), metadata={"drift": {"warn": 0.1}})
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        vc.check(predict=predict, X_test=np.zeros((4, 2)), metadata={"drift": {"warn_ks": 0.1}})
+
+
 
 def test_report_failed_covers_fail_and_error():
     assert _report_with(vc.Status.PASS, vc.Status.WARN).failed is False

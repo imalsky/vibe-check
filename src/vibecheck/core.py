@@ -343,32 +343,33 @@ def _encode_figure(fig: Any) -> str | None:
 _REGISTERED_CHECKS: list[Callable[..., CheckResult]] = []
 
 
-# Top-level metadata keys the checks read; keep in sync with docs/VALIDATION_CONTRACT.md.
-_KNOWN_METADATA_KEYS = frozenset(
-    {
-        "normalization",
-        "split_overlap",
-        "coverage",
-        "drift",
-        "error",
-        "error_field",
-        "error_by_input",
-        "predicted_std",
-        "calibration",
-        "constraints",
-        "constraints_config",
-        "exported_predict",
-        "export",
-        "speed",
-        "make_figures",
-        "feature_names",
-        "output_names",
-    }
-)
+# Metadata keys the checks read, and the keys inside each dict-valued one (None for an
+# array, list, callable, or flag). Keep in sync with docs/VALIDATION_CONTRACT.md.
+_METADATA_KEYS: dict[str, set[str] | None] = {
+    "normalization": {"mean", "std", "rtol"},
+    "split_overlap": {"atol", "max_rows"},
+    "coverage": {"warn_frac", "fail_frac", "margin", "max_rows"},
+    "drift": {"warn_ks", "fail_ks"},
+    "error": {"max_rmse", "warn_skill"},
+    "error_field": {
+        "warn_pct", "fail_pct", "warn_high_band", "min_band_share", "max_rmse", "is_field"
+    },
+    "error_by_input": {"n_bins", "warn_ratio", "fail_ratio"},
+    "predicted_std": None,
+    "calibration": {"warn_tol", "fail_tol"},
+    "constraints": None,
+    "constraints_config": {"fail_frac"},
+    "exported_predict": None,
+    "export": {"atol", "rtol", "warn_frac"},
+    "speed": {"min_throughput", "max_latency_s", "warmup", "repeats"},
+    "make_figures": None,
+    "feature_names": None,
+    "output_names": None,
+}
 
 
 def _warn_unknown_metadata_keys(metadata: dict[str, Any]) -> None:
-    unknown = sorted(set(metadata) - _KNOWN_METADATA_KEYS)
+    unknown = sorted(set(metadata) - set(_METADATA_KEYS))
     if unknown:
         warnings.warn(
             "unrecognized metadata key(s) ignored by all checks: "
@@ -376,6 +377,19 @@ def _warn_unknown_metadata_keys(metadata: dict[str, Any]) -> None:
             + "; see the metadata table in docs/VALIDATION_CONTRACT.md",
             stacklevel=3,
         )
+    for key, known in _METADATA_KEYS.items():
+        value = metadata.get(key)
+        if known is None or not isinstance(value, dict):
+            continue
+        extra = sorted(set(value) - known)
+        if extra:
+            warnings.warn(
+                f"unrecognized key(s) in metadata[{key!r}] ignored: "
+                + ", ".join(repr(k) for k in extra)
+                + "; the keys are "
+                + ", ".join(sorted(known)),
+                stacklevel=3,
+            )
 
 
 def check(
