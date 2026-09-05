@@ -140,7 +140,7 @@ class Report:
         """Render the report as markdown and return it, writing ``path`` if given.
 
         Figures are only rendered by :meth:`to_html`; here a check with figures
-        gets a pointer line.
+        gets a pointer line. Sections come worst first, like the overview table.
         """
         lines = [f"# {_oneline(title)}", "", f"Overall: **{self.summary().value.upper()}**", ""]
         if self._run_line():
@@ -156,7 +156,7 @@ class Report:
                     f"| {_oneline(r.name)} | {r.status.value.upper()} | {_oneline(r.summary)} |"
                 )
             lines.append("")
-        for r in self.results:
+        for r in self._worst_first():
             lines.append(f"## {_oneline(r.name)} - {r.status.value.upper()}")
             lines.append(_oneline(r.summary))
             if r.action:
@@ -243,7 +243,7 @@ class Report:
                 )
             parts.append("</table>")
 
-        for r in self.results:
+        for r in self._worst_first():
             status = html.escape(r.status.value)
             parts.append(f'<section class="check" id="{_anchor(r.name)}">')
             parts.append(

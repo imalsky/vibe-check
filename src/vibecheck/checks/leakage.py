@@ -269,7 +269,9 @@ def split_overlap(**context: Any) -> CheckResult:
             details=details,
             action=(
                 "Split by trajectory, run, or parameter set rather than by row, so "
-                "neighbouring states do not straddle the splits."
+                "neighbouring states do not straddle the splits. If the splits already "
+                "are, the shared states are where the trajectories converge; say so in "
+                "the model's documentation."
             ),
         )
     return CheckResult(

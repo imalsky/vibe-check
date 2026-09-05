@@ -116,8 +116,7 @@ def test_html_overview_table_links_sections_worst_first():
     html = _report_with_two_checks().to_html()
     assert '<table class="overview">' in html
     assert html.index('href="#check-demo-fail"') < html.index('href="#check-demo-pass"')
-    assert 'id="check-demo-fail"' in html
-    assert 'id="check-demo-pass"' in html
+    assert html.index('id="check-demo-fail"') < html.index('id="check-demo-pass"')
 
 
 def test_html_details_preserve_line_structure():
@@ -168,6 +167,7 @@ def test_markdown_summary_table_and_figure_note():
     md = report.to_markdown()
     assert "| check | status | summary |" in md
     assert md.index("| demo.fail | FAIL |") < md.index("| demo.pass | PASS |")
+    assert md.index("## demo.fail - FAIL") < md.index("## demo.pass - PASS")
     assert "(1 figure attached; see the HTML report)" in md
 
 
