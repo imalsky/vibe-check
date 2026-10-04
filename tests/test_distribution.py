@@ -54,18 +54,21 @@ def test_coverage_attaches_figure_when_requested():
     assert len(result.figures) == 1
 
 
-def test_coverage_all_pass_figure_has_zero_ylim_bottom():
+def test_coverage_map_marks_the_points_outside():
     pytest.importorskip("matplotlib")
     rng = np.random.default_rng(5)
     x_train = rng.uniform(0.0, 1.0, size=(500, 3))
-    x_test = rng.uniform(0.2, 0.8, size=(100, 3))  # strictly inside envelope
+    x_test = rng.uniform(0.2, 0.8, size=(100, 3))
+    x_test[:4, 1] = 3.0
     result = distribution.coverage(
         X_train=x_train, X_test=x_test, metadata={"make_figures": True}
     )
-    assert result.metrics["frac_test_out_of_domain"] == 0.0
-    assert len(result.figures) == 1
     ax = result.figures[0].axes[0]
-    assert ax.get_ylim()[0] == 0
+    labels = [line.get_label() for line in ax.lines]
+    assert labels == ["train", "test, inside", "test, outside", "envelope"]
+    outside = ax.lines[labels.index("test, outside")]
+    assert len(outside.get_xdata()) == 4
+    assert ax.get_title() == ""
 
 
 def test_drift_fail_on_shifted_test_marginal():
@@ -100,7 +103,7 @@ def test_drift_skips_without_heldout():
     assert result.status is vc.Status.SKIP
 
 
-def test_drift_attaches_two_figures_when_requested():
+def test_drift_attaches_one_figure_of_three_panels_when_requested():
     pytest.importorskip("matplotlib")
     rng = np.random.default_rng(14)
     x_train = rng.normal(size=(300, 3))
@@ -109,9 +112,11 @@ def test_drift_attaches_two_figures_when_requested():
         X_train=x_train, X_test=x_test,
         metadata={"make_figures": True, "feature_names": ["a", "b", "c"]},
     )
-    assert len(result.figures) == 2
-    ticks = [t.get_text() for t in result.figures[0].axes[0].get_xticklabels()]
+    assert len(result.figures) == 1
+    ks_axes, hist_axes, qq_axes = result.figures[0].axes
+    ticks = [t.get_text() for t in ks_axes.get_xticklabels()]
     assert ticks == ["a", "b", "c"]
+    assert qq_axes.get_xlabel().startswith("train quantiles")
 
 
 def test_defaults_do_not_warn_on_iid_data_across_seeds():
@@ -209,4 +214,90 @@ def test_coverage_names_the_features_that_extrapolate():
     x_test[:6, 2] = 5.0
     meta = {"feature_names": ["pressure", "temperature", "log10 dt"]}
     result = distribution.coverage(X_train=x_train, X_test=x_test, metadata=meta)
-    assert result.details == "- log10 dt: 6.0% of test points out of range"
+    assert result.details.splitlines()[0] == "- log10 dt: 6.0% of test points out of range"
+
+
+def test_coverage_fails_when_features_nearly_match_rows():
+    # 49 features for 100 rows: the old formula put the warn line above 100% just
+    # before its nearest-neighbour switch, so a test set entirely outside passed.
+    rng = np.random.default_rng(40)
+    x_train = rng.uniform(0.0, 1.0, size=(100, 49))
+    result = distribution.coverage(X_train=x_train, X_test=x_train + 10.0)
+    assert result.status is vc.Status.FAIL
+    assert result.metrics["frac_test_out_of_domain"] == 1.0
+
+
+def _smooth_rows(rng, n, size=64):
+    """Smooth periodic profiles, like the Burgers initial conditions."""
+    k = np.fft.rfftfreq(size, d=1.0 / size)
+    coeffs = rng.normal(size=(n, k.size)) + 1j * rng.normal(size=(n, k.size))
+    return np.fft.irfft(coeffs / (1.0 + k) ** 2, n=size, axis=1)
+
+
+def test_coverage_catches_amplified_fields_inside_a_margin():
+    # 64 grid points with a 10% margin. The old thresholds came from a formula
+    # that ignored the margin and the correlation between grid points, and
+    # passed a test set at 1.3 times the training amplitude.
+    rng = np.random.default_rng(41)
+    x_train = _smooth_rows(rng, 500)
+    x_test = 1.3 * _smooth_rows(rng, 200)
+    result = distribution.coverage(
+        X_train=x_train, X_test=x_test, metadata={"coverage": {"margin": 0.1}}
+    )
+    assert result.status is not vc.Status.PASS
+    healthy = distribution.coverage(
+        X_train=x_train, X_test=_smooth_rows(rng, 200), metadata={"coverage": {"margin": 0.1}}
+    )
+    assert healthy.status is vc.Status.PASS
+
+
+def test_coverage_counts_nan_test_rows_as_outside():
+    rng = np.random.default_rng(42)
+    x_train = rng.uniform(0.0, 1.0, size=(1000, 3))
+    x_test = rng.uniform(0.2, 0.8, size=(100, 3))
+    x_test[:20, 0] = np.nan
+    result = distribution.coverage(X_train=x_train, X_test=x_test)
+    assert result.metrics["frac_test_out_of_domain"] == 0.2
+    assert result.status is vc.Status.FAIL
+    assert "NaN or inf" in result.details
+
+
+def test_coverage_fails_on_nonfinite_training_inputs():
+    rng = np.random.default_rng(43)
+    x_train = rng.uniform(size=(100, 3))
+    x_train[5, 1] = np.inf
+    result = distribution.coverage(X_train=x_train, X_test=rng.uniform(size=(20, 3)))
+    assert result.status is vc.Status.FAIL
+    assert "NaN or inf" in result.summary
+
+
+def test_leave_one_out_rate_matches_the_iid_rate():
+    rng = np.random.default_rng(44)
+    x = rng.uniform(size=(2000, 5))
+    expected = 1.0 - (1.0 - 2.0 / 2001) ** 5
+    assert abs(distribution._loo_out_fraction(x, 0.0) - expected) < 0.002
+    # A tied extreme is never outside, and a wide margin leaves nothing outside.
+    assert distribution._loo_out_fraction(np.zeros((50, 2)), 0.0) == 0.0
+    assert distribution._loo_out_fraction(x, 0.5) == 0.0
+
+
+def test_drift_skips_when_too_few_rows_to_detect_anything():
+    # Two rows per split: the warn line would exceed 1, so disjoint samples used to PASS.
+    result = distribution.drift(
+        X_train=np.array([[0.0], [1.0]]), X_test=np.array([[100.0], [101.0]])
+    )
+    assert result.status is vc.Status.SKIP
+    assert "too few rows" in result.summary
+
+
+def test_drift_warns_on_a_broad_shift_below_the_corrected_line():
+    # Every one of 200 features moves by 0.15 standard deviations: each stays
+    # under the warn line, but together they are drift.
+    rng = np.random.default_rng(45)
+    x_train = rng.normal(size=(5000, 200))
+    x_test = rng.normal(0.15, 1.0, size=(5000, 200))
+    result = distribution.drift(X_train=x_train, X_test=x_test)
+    assert result.metrics["max_ks_distance"] < result.metrics["warn_ks"]
+    assert result.metrics["frac_features_shifted"] >= 0.5
+    assert result.status is vc.Status.WARN
+    assert "broad" in result.summary
