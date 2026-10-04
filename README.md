@@ -35,45 +35,11 @@ noise on the targets. The solution operator of the heat equation is a matrix,
 so least squares is a fair surrogate for it. The script needs numpy and
 matplotlib.
 
+The check itself is one call. `predict` is the fitted surrogate, and the
+metadata names the input scaler the model used, a throughput budget, and the
+fact that the 64 outputs are a 1-D field:
+
 ```python
-import pathlib
-
-import matplotlib.style
-import numpy as np
-
-import vibecheck as vc
-
-matplotlib.style.use(pathlib.Path(__file__).with_name("science.mplstyle"))
-
-GRID = 64  # grid points on the periodic domain [0, 1)
-ALPHA, T_FINAL = 0.01, 0.5  # diffusivity, and the time the surrogate steps over
-
-modes = np.fft.fftfreq(GRID, d=1.0 / GRID)
-k = 2.0 * np.pi * modes
-decay = np.exp(-ALPHA * k**2 * T_FINAL)  # heat kernel, one factor per Fourier mode
-rng = np.random.default_rng(0)
-
-
-def sample(n):
-    """Smooth random initial fields and the fields they diffuse into by T_FINAL."""
-    coeffs = rng.normal(size=(n, GRID)) + 1j * rng.normal(size=(n, GRID))
-    coeffs *= (np.abs(modes) + 1.0) ** -2.0
-    coeffs[:, 0] = 0.0  # zero mean, so the fields are offsets about u = 0
-    u0 = np.fft.ifft(coeffs, axis=1).real
-    u_t = np.fft.ifft(coeffs * decay, axis=1).real
-    scale = u0.std(axis=1, keepdims=True)
-    return u0 / scale, u_t / scale + rng.normal(0.0, 0.008, size=u_t.shape)
-
-
-u0_train, ut_train = sample(400)
-u0_test, ut_test = sample(200)
-w_fit, *_ = np.linalg.lstsq(u0_train, ut_train, rcond=None)
-
-
-def predict(u0):
-    return np.asarray(u0) @ w_fit
-
-
 report = vc.check(
     predict,
     X_train=u0_train, y_train=ut_train,
@@ -92,9 +58,9 @@ report.to_json("report.json")
 ```
 
 The script prints one line per check (SKIP means the check did not get the
-inputs it needs, and the line names them), writes `report.md`,
-`report.html`, and `report.json`, and draws the figure below; the plotting
-code is in the script and left out above. On the left, one test field
+inputs it needs, and the line names them) and an overall status that says
+how many checks ran. It writes `report.md`, `report.html`, and
+`report.json`, and draws the figure below. On the left, one test field
 diffuses from `u(x, 0)` to `u(x, T)` and the surrogate lies over it. On the
 right, predicted against true across the whole test set.
 
@@ -104,18 +70,18 @@ right, predicted against true across the whole test set.
 
 | check | what it detects |
 |---|---|
-| `leakage.normalization` | scaler statistics fit on test or full data instead of train only |
+| `leakage.normalization` | input or target scaler statistics fit on test or full data instead of train only |
 | `leakage.split_overlap` | duplicate or near-duplicate rows across train, validation, and test |
-| `distribution.coverage` | test inputs outside the training domain |
+| `distribution.coverage` | test inputs outside the training domain, with a coverage map |
 | `distribution.drift` | drift between the train, validation, and test marginals |
-| `error.pointwise` | RMSE, skill, predicted vs true, residuals, per-channel error |
+| `error.pointwise` | RMSE and skill per output channel, predicted vs true, residuals |
 | `error.field` | true, predicted, and percent-error maps for spatial fields, and error by wavenumber band |
 | `error.by_input` | where in input space the error concentrates: the worst quantile bin against the rest |
-| `calibration.coverage` | stated uncertainty vs observed coverage of 1, 2, and 3 sigma intervals |
+| `calibration.coverage` | stated uncertainty vs observed coverage of 1, 2, and 3 sigma intervals, and the tails beyond 3 sigma |
 | `constraints.physical` | conservation, positivity, monotonicity, symmetry, bounds |
 | `model.determinism` | outputs that change between calls or with the batch size: dropout or batch-norm left in training mode |
 | `export.roundtrip` | whether an exported model reproduces the in-memory one |
-| `speed.inference` | throughput and latency against a stated budget |
+| `speed.inference` | batch throughput and single-input latency against a stated budget |
 
 ## Worked examples
 
@@ -133,10 +99,14 @@ of scientific ML model:
   ([report](examples/darcy_2d/report.md)).
 
 `examples/README.md` says how to run them. The Darcy report's worst test
-sample, as `error.field` draws it: true field, predicted field, and percent
-error.
+sample, as `error.field` draws it: the true pressure field, the predicted
+field on the same colour scale, and the percent error.
 
-![True, predicted, and percent-error maps for the worst Darcy test sample](docs/figures/darcy.png)
+<p>
+<img src="docs/figures/darcy_true.png" width="32%" alt="True pressure field of the worst Darcy test sample">
+<img src="docs/figures/darcy_predicted.png" width="32%" alt="Predicted pressure field of the same sample, on the same colour scale">
+<img src="docs/figures/darcy_error.png" width="32%" alt="Percent error of the prediction for the same sample">
+</p>
 
 ## Documentation
 

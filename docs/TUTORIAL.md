@@ -35,8 +35,7 @@ checks.
 ## First run
 
 `examples/quickstart.py` is a complete run on a linear least-squares
-surrogate for 1-D diffusion. The README shows the script and its output. The
-call that does the work:
+surrogate for 1-D diffusion. The call that does the work:
 
 ```python
 report = vc.check(
@@ -46,12 +45,14 @@ report = vc.check(
     metadata={
         "normalization": {"mean": u0_train.mean(0), "std": u0_train.std(0)},
         "speed": {"min_throughput": 1e4},
-        "error_field": {"is_field": True},
+        "error_field": {"is_field": True},  # the 64 output values are a 1-D field
+        "make_figures": True,
     },
 )
 print(report)
 report.to_markdown("report.md")
 report.to_html("report.html")
+report.to_json("report.json")
 ```
 
 `normalization` gives the leakage check the scaler statistics you applied, so
@@ -60,21 +61,24 @@ throughput budget, so "fast enough" has a number to compare against. Without
 these two keys the corresponding checks report SKIP. `error_field` says the 64
 output values are a 1-D field; an output with a single trailing axis could
 just as well be unrelated quantities, so `error.field` does not guess and
-reports SKIP until told.
+reports SKIP until told. `make_figures` attaches the figures.
 
 `print(report)` lists one line per check. `to_markdown` writes the same
 listing with every metric. `to_html` writes a single self-contained page and,
 with `metadata["make_figures"] = True` and the `viz` extra installed, embeds
 the figures. `to_json` writes the statuses, metrics, and actions as JSON for
-a CI job or a model card. Every format opens with a provenance line: the
-vibe-check and numpy versions, the date, the split sizes, and the input and
-output shapes.
+a CI job or a model card. Every format opens with the overall status, how
+many checks ran and how many were skipped, and a provenance line: the
+vibe-check, numpy, and Python versions, the operating system and machine,
+the date, the split sizes, and the input and output shapes.
 
 ## Reading the report
 
 Each check returns a `CheckResult` with a `status`, a one-line `summary`, a
 `metrics` dict, and, for WARN and FAIL, a one-sentence `action` saying what
-to do about it. The statuses:
+to do about it. Every check that ran also states, in one `assumes` sentence,
+what it takes for granted, such as Gaussian intervals for the calibration
+check. Read those before trusting a PASS. The statuses:
 
 - `PASS`: the check ran and the model met it.
 - `WARN`: worth a look, not necessarily wrong.
@@ -90,9 +94,10 @@ if report.failed:
     raise SystemExit("surrogate failed validation")
 ```
 
-SKIP is not a pass. A report where every check skipped, because the arrays
-or metadata were missing, is not a green build; in CI, also assert that the
-checks you rely on did not SKIP.
+SKIP is not a pass, but it ranks below PASS: a report with one PASS and
+eleven SKIPs has the overall status PASS. The overall line says "1 of 12
+checks ran, 11 skipped" for that reason. In CI, also assert that the checks
+you rely on did not SKIP.
 
 ## Running in CI
 
@@ -118,7 +123,7 @@ two files so a reviewer can read them without rerunning:
 
 ```yaml
 - run: pytest tests/test_surrogate.py
-- uses: actions/upload-artifact@v4
+- uses: actions/upload-artifact@v7
   if: always()
   with:
     name: vibe-check-report
@@ -139,8 +144,9 @@ a check on by providing what it needs:
 
 ```python
 metadata = {
-    # leakage.normalization: the scaler statistics you applied
+    # leakage.normalization: the scaler statistics you applied, to inputs and targets
     "normalization": {"mean": x_train.mean(0), "std": x_train.std(0)},
+    "target_normalization": {"mean": y_train.mean(0), "std": y_train.std(0)},
     # calibration.coverage: a predictive std per sample (or return (mean, std) from predict)
     "predicted_std": per_sample_std,
     # constraints.physical: what the outputs must obey
@@ -150,8 +156,8 @@ metadata = {
     ],
     # export.roundtrip: a second callable for the exported model
     "exported_predict": onnx_session_wrapped_as_a_callable,
-    # speed.inference: the throughput budget
-    "speed": {"min_throughput": 1e4},
+    # speed.inference: samples per second on a batch, and seconds for one input
+    "speed": {"min_throughput": 1e4, "max_latency_s": 1e-3},
     # attach matplotlib figures (off by default)
     "make_figures": True,
     # name the inputs and outputs, so the report says "log10 dt", not "feature 3"

@@ -41,9 +41,11 @@ def predict(x):
     return model.predict(scaler.transform(x))
 
 metadata["normalization"] = {"mean": scaler.mean_, "std": scaler.scale_}
+# If the targets are scaled too, with a second scaler:
+metadata["target_normalization"] = {"mean": y_scaler.mean_, "std": y_scaler.scale_}
 ```
 
-The `normalization` entry lets `leakage.normalization` tell whether those
+These entries let `leakage.normalization` tell whether each scaler's
 statistics came from the training split or from all the data.
 
 ONNX Runtime, as the exported model for `export.roundtrip`:
@@ -86,16 +88,18 @@ the coverage of a model that assumes its validation error is typical.
 Arrays of shape `(n, C, H, W)` work as they are. What each check does with
 them:
 
-- `distribution.coverage` switches to nearest-neighbour distances, since a
-  per-gridpoint envelope means nothing when there are more grid points than
-  training samples. `distribution.drift` corrects its threshold for the
-  number of grid points.
+- `distribution.coverage` estimates, from the training rows, how often an
+  iid point would leave the per-gridpoint envelope; for most fields that
+  rate is high, and the check switches to nearest-neighbour distances.
+  `distribution.drift` corrects its threshold for the number of grid points
+  and warns when most grid points shift a little at once.
 - `leakage.normalization` accepts per-channel statistics, for example
   `{"mean": X_train.mean(axis=(0, 2, 3)), "std": X_train.std(axis=(0, 2, 3))}`,
   as well as per-gridpoint ones.
-- `error.pointwise` reports RMSE per channel (axis 1); `error.field` pools
-  the channels, draws the worst sample's first channel as true / predicted /
-  percent-error maps, and reports the error in three wavenumber bands.
+- `error.pointwise` reports RMSE and skill per channel (axis 1) and judges
+  the worst channel; `error.field` pools the channels, draws the worst
+  sample's first channel as true, predicted, and percent-error maps, and
+  reports the error in three wavenumber bands.
 - `error.by_input` bins the error by per-sample input summaries (mean, std,
   min, max) instead of by grid point.
 
@@ -135,10 +139,11 @@ runner.
 | key | check | what to pass |
 |---|---|---|
 | `normalization` | `leakage.normalization` | the mean and std you applied to the inputs |
+| `target_normalization` | `leakage.normalization` | the mean and std you applied to the targets |
 | `predicted_std` | `calibration.coverage` | a predictive std per test sample, or a scalar |
 | `constraints` | `constraints.physical` | a list such as `[{"type": "positivity"}, {"type": "sum", "value": 1.0}]` |
 | `exported_predict` | `export.roundtrip` | a second callable for the exported model |
-| `speed` | `speed.inference` | `{"min_throughput": samples_per_second}` or `{"max_latency_s": seconds}` |
+| `speed` | `speed.inference` | `{"min_throughput": samples_per_second}` or `{"max_latency_s": seconds_for_one_input}` |
 | `make_figures` | every check that draws | `True` (needs the `viz` extra) |
 
 The checks not listed run whenever the arrays they need are present. The

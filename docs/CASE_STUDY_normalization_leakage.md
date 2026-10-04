@@ -12,8 +12,9 @@ per-feature mean and dividing by a per-feature standard deviation. Those
 statistics must come from the training split only. If they are computed on
 the full dataset, train plus test, the held-out data enters the pipeline
 before evaluation. The reported test error then depends on a scaler that has
-seen the test set, and that number cannot be reproduced in deployment, where
-only the training statistics exist.
+seen the test set. A team that builds the same surrogate before its test
+data exist can fit the scaler only on the training split, so following the
+stated protocol does not reproduce that number.
 
 The bug is easy to introduce: fit a `StandardScaler` on all the data, then
 split. The model still trains, the plots still look reasonable, and the
@@ -49,11 +50,12 @@ saw in training. The full-data standard deviation is 0.59, inflated by the
 test set's own spread, so the full-data scaler keeps the test inputs in a
 normal range and the model looks accurate.
 
-The 0.25 RMSE describes a model that used the test set to set its input
-scale. In deployment only the training statistics exist, and they give 0.87.
-The lower number also hides a real limitation: this surrogate is not ready
-for inputs where `x0` varies, and the aggregate test error called it good
-because the leak hid that.
+The 0.25 RMSE describes a pipeline that used the test inputs to set its
+input scale. A pipeline built before those inputs exist has only the
+training statistics, and on the same test set it gives 0.87. The lower
+number also hides a real limitation: this surrogate is not ready for inputs
+where `x0` varies, and the aggregate test error called it good because the
+leak hid that.
 
 The direction of the effect varies. In other setups leakage leaves the number
 roughly unchanged or makes it slightly worse. What stays the same is that the
@@ -65,10 +67,12 @@ not describe the model that would be deployed.
 `leakage.normalization` takes the statistics you applied, recomputes the
 train-only and the full-data statistics, and reports which set the provided
 ones match. Here it passes the train-only pipeline and fails the full-data
-one with the summary "normalization statistics match full-data statistics,
-not train-only: preprocessing leaked held-out data." The check runs in the
-same report as the accuracy checks, so the leak appears next to the error
-number it inflated.
+one with the summary "input normalization statistics match full-data
+statistics, not train-only: preprocessing leaked held-out data." The check
+runs in the same report as the accuracy checks, so the leak appears next to
+the error number it inflated. A scaler on the targets can leak the same way;
+pass its statistics as `metadata["target_normalization"]` and the check
+judges both.
 
 Fit every preprocessing step on the training split only, then apply it to
 validation and test. Report the test error next to a leakage check. Watch
