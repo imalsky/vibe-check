@@ -130,6 +130,10 @@ def normalization(**context: Any) -> CheckResult:
 
 
 normalization.check_name = "leakage.normalization"
+normalization.assumes = (
+    "The statistics given in metadata are the ones the model's pipeline applied to its "
+    "inputs (and targets)."
+)
 
 
 def _judge_scaler(context: dict, norm: dict, prefix: str, names_key: str):
@@ -357,6 +361,11 @@ def split_overlap(**context: Any) -> CheckResult:
 
 
 split_overlap.check_name = "leakage.split_overlap"
+split_overlap.assumes = (
+    "Rows are independent samples; related rows that are not near-identical, such as "
+    "neighbouring states of one trajectory, are not seen unless the split is made by "
+    "trajectory or group."
+)
 
 
 def _identical_rows(a: np.ndarray, b: np.ndarray) -> np.ndarray:

@@ -220,6 +220,10 @@ _ACTION_NO_SKILL = (
 
 
 pointwise.check_name = "error.pointwise"
+pointwise.assumes = (
+    "The skill baseline predicts the training mean of each output, and a channel's error "
+    "pools all of its values."
+)
 
 
 def field(**context: Any) -> CheckResult:
@@ -630,9 +634,17 @@ def by_input(**context: Any) -> CheckResult:
 
 
 by_input.check_name = "error.by_input"
+by_input.assumes = (
+    "Error is binned along one input feature (or one input summary) at a time, so error "
+    "that depends on a combination of features can be missed."
+)
 
 
 field.check_name = "error.field"
+field.assumes = (
+    "The output is a field on a uniform periodic grid for the wavenumber bands; percent "
+    "error is relative to each sample's mean magnitude."
+)
 
 
 def _field_figures(plt, true_field: np.ndarray, pred_field: np.ndarray, floor: float) -> list:

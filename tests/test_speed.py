@@ -50,3 +50,47 @@ def test_speed_skips_without_budget_but_reports_numbers():
 def test_speed_skips_without_inputs():
     result = speed.inference(predict=_identity)
     assert result.status is vc.Status.SKIP
+
+
+def test_speed_latency_budget_is_on_one_call_with_one_input():
+    # A predict with a fixed cost per call: cheap per sample in a big batch, but
+    # one call still takes the fixed cost. The old check divided the batch time by
+    # the sample count and called that latency.
+    import time
+
+    def predict(xx):
+        time.sleep(0.02)
+        return np.asarray(xx)
+
+    x = np.zeros((1000, 4))
+    result = speed.inference(
+        X_test=x, predict=predict,
+        metadata={"speed": {"max_latency_s": 0.01, "warmup": 0, "repeats": 1}},
+    )
+    assert result.metrics["batch_seconds_per_sample"] < 0.01
+    assert result.metrics["latency_single_s"] >= 0.02
+    assert result.status is vc.Status.FAIL
+    assert "single-input latency" in result.summary
+
+
+def test_speed_materializes_lazy_outputs_and_names_the_machine():
+    class Lazy:
+        """Stands in for a framework tensor whose work finishes on conversion."""
+
+        def __init__(self, data):
+            self.data = data
+            self.converted = False
+
+        def __array__(self, dtype=None, copy=None):
+            self.converted = True
+            return np.asarray(self.data, dtype=dtype)
+
+    made = []
+
+    def predict(xx):
+        made.append(Lazy(xx))
+        return made[-1]
+
+    result = speed.inference(X_test=np.zeros((10, 2)), predict=predict)
+    assert all(out.converted for out in made)
+    assert "Timed on" in result.details and "Python" in result.details

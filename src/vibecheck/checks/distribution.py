@@ -187,6 +187,11 @@ def coverage(**context: Any) -> CheckResult:
 
 
 coverage.check_name = "distribution.coverage"
+coverage.assumes = (
+    "The envelope judges one feature at a time, so a point inside every range can still "
+    "be far from the training data jointly; nearest-neighbour mode weighs every "
+    "standardized feature equally."
+)
 
 
 def _loo_out_fraction(x: np.ndarray, margin: float) -> float:
@@ -528,6 +533,10 @@ def drift(**context: Any) -> CheckResult:
 
 
 drift.check_name = "distribution.drift"
+drift.assumes = (
+    "Each column is the same feature in every split; one feature is compared at a time, "
+    "so a change in how features vary together is not seen."
+)
 
 
 def _drift_figure(

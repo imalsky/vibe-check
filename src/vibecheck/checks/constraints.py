@@ -107,6 +107,10 @@ def physical(**context: Any) -> CheckResult:
 
 
 physical.check_name = "constraints.physical"
+physical.assumes = (
+    "Only the constraints declared in metadata are tested, each at its absolute "
+    "tolerance."
+)
 
 
 def _select(y: np.ndarray, spec: dict) -> np.ndarray:

@@ -120,8 +120,9 @@ def test_predict_is_called_once_for_the_shared_pass():
     meta = _clean_metadata(predict, data, sigma)
     meta["speed"] = {"min_throughput": 1.0, "warmup": 0, "repeats": 1}
     vc.check(counted, metadata=meta, **data)
-    # One shared pass for the output checks, two determinism calls, and the single timed call.
-    assert len(calls) == 4
+    # One shared pass for the output checks, two determinism calls, and two timed calls
+    # (the full batch and a single input).
+    assert len(calls) == 5
 
 
 def test_tensor_like_predictions_flow_through_every_output_check():

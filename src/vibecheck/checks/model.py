@@ -96,3 +96,7 @@ _ACTION = (
 
 
 determinism.check_name = "model.determinism"
+determinism.assumes = (
+    "Repeat calls in this process stand in for repeat runs; differences across machines "
+    "or library versions are not seen."
+)

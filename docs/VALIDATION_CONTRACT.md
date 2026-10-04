@@ -49,6 +49,9 @@ Every check returns a `CheckResult`:
 - `details: str`: optional longer explanation, plain text; line breaks are
   kept.
 - `action: str`: for WARN and FAIL, one sentence on what to do about it.
+- `assumes: str`: one sentence on what the check takes for granted, set by
+  `check` on every result that ran. Each check function carries it as its
+  `assumes` attribute, beside its `check_name`.
 
 ## Report
 
@@ -56,15 +59,18 @@ A `Report` aggregates `CheckResult`s and renders them:
 
 - `report.to_markdown(path)`: text report, no heavy deps.
 - `report.to_html(path)`: self-contained HTML with embedded figures (`viz`).
-- `report.to_json(path)`: overall status, the run block, and every check's
-  status, summary, action, metrics, and details. Figures are dropped and
+- `report.to_json(path)`: overall status, the counts per status, the run
+  block, and every check's status, summary, action, assumption, metrics,
+  and details. Figures are dropped and
   non-finite metrics become null.
 - `report.summary()`: the worst status across checks; `report.failed` is
-  True when it is FAIL or ERROR, for CI gating.
-- `report.run`: provenance recorded by `check`: vibe-check and numpy
-  versions, a UTC timestamp, split sizes, input and output shapes, and
-  whether saved predictions were used. Rendered as one line under the title
-  in every format.
+  True when it is FAIL or ERROR, for CI gating. SKIP ranks below PASS, so
+  every format prints, next to the overall status, how many checks ran and
+  how many were skipped; `report.counts()` gives the number per status.
+- `report.run`: provenance recorded by `check`: vibe-check, numpy, and
+  Python versions, the operating system and machine, a UTC timestamp, split
+  sizes, input and output shapes, and whether saved predictions were used.
+  Rendered as one line under the title in every format.
 
 The markdown and HTML renderers accept an optional `title` keyword, so a
 report can name the surrogate it describes. `print(report)` gives a short,
@@ -90,7 +96,7 @@ The twelve checks:
 | `constraints.physical`    | conservation, positivity, monotonicity, symmetry, bounds      |
 | `model.determinism`       | outputs that change between calls or with the batch size      |
 | `export.roundtrip`        | exported model output matches in-memory model                 |
-| `speed.inference`         | throughput / latency vs a user-set budget                     |
+| `speed.inference`         | batch throughput and single-input latency vs a user-set budget |
 
 Each check's docstring states what it assumes, what WARN and FAIL mean, and
 which metadata keys tune it.
@@ -119,7 +125,7 @@ what it needs returns `SKIP`. Checks record the thresholds they used in
 | `exported_predict`           | `export.roundtrip`      | a callable `X -> y_hat` for the exported model                    |
 | `export`                     | `export.roundtrip`      | `{"atol", "rtol", "warn_frac"}`                                   |
 | `determinism`                | `model.determinism`     | `{"atol", "rtol", "warn_frac"}`                                   |
-| `speed`                      | `speed.inference`       | `{"min_throughput", "max_latency_s", "warmup", "repeats"}`        |
+| `speed`                      | `speed.inference`       | `{"min_throughput", "max_latency_s", "warmup", "repeats"}`; the latency is one call on one input |
 | `make_figures`               | all viz-capable checks  | set `True` to attach matplotlib figures (off by default)          |
 | `feature_names`              | `distribution.coverage`, `distribution.drift`, `error.by_input` | one name per input feature; reports use them instead of `feature 3` |
 | `output_names`               | `error.pointwise`       | one name per output channel (axis 1 of `(n, C, H, W)`, else per output value) |

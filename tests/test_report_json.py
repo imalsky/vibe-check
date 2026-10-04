@@ -35,9 +35,10 @@ def test_to_json_round_trips_statuses_metrics_and_actions(tmp_path):
     assert data == json.loads(text)
     assert data["overall"] == "fail"
     assert data["run"] == {}
+    assert data["counts"] == {"skip": 1, "pass": 0, "warn": 0, "fail": 1, "error": 0}
     assert data["checks"][0] == {
         "name": "demo.fail", "status": "fail", "summary": "bad", "action": "fix it",
-        "metrics": {"x": 1.5, "n": 3.0, "undefined": None}, "details": "why",
+        "assumes": "", "metrics": {"x": 1.5, "n": 3.0, "undefined": None}, "details": "why",
     }
     assert data["checks"][1]["status"] == "skip"
 

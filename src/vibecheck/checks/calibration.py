@@ -191,6 +191,10 @@ def coverage(**context: Any) -> CheckResult:
 
 
 coverage.check_name = "calibration.coverage"
+coverage.assumes = (
+    "The predicted std describes a Gaussian interval around the mean, and every output "
+    "value counts equally."
+)
 
 
 def _reliability_figure(plt, z, empirical, nominal):

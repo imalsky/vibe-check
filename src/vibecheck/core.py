@@ -8,6 +8,7 @@ import html
 import io
 import json
 import math
+import platform
 import warnings
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -49,6 +50,7 @@ class CheckResult:
     details: str = ""
     figures: list[Any] = field(default_factory=list)
     action: str = ""  # one sentence on what to do about a WARN or FAIL
+    assumes: str = ""  # one sentence on what the check takes for granted
 
     def __str__(self) -> str:
         line = f"{self.name}: {self.status.value.upper()} - {self.summary}"
@@ -59,9 +61,9 @@ class CheckResult:
 class Report:
     """Aggregates :class:`CheckResult` objects and renders them.
 
-    ``run`` holds provenance recorded by :func:`check` (package and numpy
-    versions, timestamp, split sizes, shapes); it is empty for a report built
-    by hand.
+    ``run`` holds provenance recorded by :func:`check` (package, numpy, and
+    Python versions, the platform, timestamp, split sizes, shapes); it is
+    empty for a report built by hand.
     """
 
     results: list[CheckResult] = field(default_factory=list)
@@ -76,6 +78,10 @@ class Report:
         if not run:
             return ""
         parts = [f"vibecheck {run.get('vibecheck', '?')}", f"numpy {run.get('numpy', '?')}"]
+        if run.get("python"):
+            parts.append(f"Python {run['python']}")
+        if run.get("platform"):
+            parts.append(str(run["platform"]))
         if run.get("timestamp"):
             parts.append(str(run["timestamp"])[:10])
         if run.get("splits"):
@@ -98,6 +104,7 @@ class Report:
         """
         data = {
             "overall": self.summary().value,
+            "counts": self.counts(),
             "run": self.run,
             "checks": [
                 {
@@ -105,6 +112,7 @@ class Report:
                     "status": r.status.value,
                     "summary": r.summary,
                     "action": r.action,
+                    "assumes": r.assumes,
                     "metrics": {k: _json_number(v) for k, v in r.metrics.items()},
                     "details": r.details,
                 }
@@ -123,13 +131,31 @@ class Report:
             return Status.SKIP
         return max((r.status for r in self.results), key=lambda s: s.rank)
 
+    def counts(self) -> dict[str, int]:
+        """Number of checks with each status, in severity order, e.g. ``{"pass": 5, ...}``."""
+        return {
+            status.value: sum(r.status is status for r in self.results)
+            for status in sorted(Status, key=lambda s: s.rank)
+        }
+
+    def _overall_note(self) -> str:
+        """How many checks ran, for the overall line: SKIP results do not count as passes."""
+        if not self.results:
+            return ""
+        skipped = self.counts()["skip"]
+        ran = len(self.results) - skipped
+        return f"{ran} of {len(self.results)} checks ran" + (
+            f", {skipped} skipped" if skipped else ""
+        )
+
     @property
     def failed(self) -> bool:
         """True when any check is FAIL or ERROR. SKIP is not a pass; test for it separately."""
         return self.summary().rank >= Status.FAIL.rank
 
     def __str__(self) -> str:
-        lines = [f"vibe-check: {self.summary().value.upper()}"]
+        note = f" ({self._overall_note()})" if self.results else ""
+        lines = [f"vibe-check: {self.summary().value.upper()}{note}"]
         lines.extend(f"  {r}" for r in self.results)
         return "\n".join(lines)
 
@@ -142,7 +168,10 @@ class Report:
         Figures are only rendered by :meth:`to_html`; here a check with figures
         gets a pointer line. Sections come worst first, like the overview table.
         """
-        lines = [f"# {_oneline(title)}", "", f"Overall: **{self.summary().value.upper()}**", ""]
+        overall = f"Overall: **{self.summary().value.upper()}**"
+        if self.results:
+            overall += f" ({self._overall_note()})"
+        lines = [f"# {_oneline(title)}", "", overall, ""]
         if self._run_line():
             lines += [self._run_line(), ""]
         if not self.results:
@@ -162,6 +191,9 @@ class Report:
             if r.action:
                 lines.append("")
                 lines.append(f"Next: {_oneline(r.action)}")
+            if r.assumes:
+                lines.append("")
+                lines.append(f"Assumes: {_oneline(r.assumes)}")
             if r.metrics:
                 lines.append("")
                 for k, v in r.metrics.items():
@@ -218,13 +250,16 @@ class Report:
             ".details{white-space:pre-line;}",
             ".run{color:#57606a;font-size:0.9em;}",
             ".action{font-weight:600;}",
+            ".assumes{color:#57606a;}",
             "img{max-width:100%;height:auto;}",
             "</style>",
             "</head>",
             "<body>",
             f"<h1>{safe_title}</h1>",
             f'<p>Overall: <span class="status st-{html.escape(overall)}">'
-            f"{html.escape(overall.upper())}</span></p>",
+            f"{html.escape(overall.upper())}</span>"
+            + (f" ({html.escape(self._overall_note())})" if self.results else "")
+            + "</p>",
         ]
         if self._run_line():
             parts.append(f'<p class="run">{html.escape(self._run_line())}</p>')
@@ -253,6 +288,8 @@ class Report:
             parts.append(f"<p>{html.escape(r.summary)}</p>")
             if r.action:
                 parts.append(f'<p class="action">Next: {html.escape(r.action)}</p>')
+            if r.assumes:
+                parts.append(f'<p class="assumes">Assumes: {html.escape(r.assumes)}</p>')
             if r.metrics:
                 parts.append('<ul class="metrics">')
                 for k, v in r.metrics.items():
@@ -340,6 +377,8 @@ def _encode_figure(fig: Any) -> str | None:
 
 
 # Checks the orchestrator runs, populated at import time by _register_default_checks().
+# Each is a function with two attributes: ``check_name``, its stable identifier, and
+# ``assumes``, one sentence the report shows under every result that ran.
 _REGISTERED_CHECKS: list[Callable[..., CheckResult]] = []
 
 
@@ -457,7 +496,7 @@ def check(
     from ._utils import run_predict, to_numpy  # _utils imports this module
 
     skip = set(skip)
-    known = {getattr(f, "check_name", f.__name__) for f in _REGISTERED_CHECKS}
+    known = {f.check_name for f in _REGISTERED_CHECKS}
     unknown = sorted(skip - known)
     if unknown:
         raise ValueError(
@@ -497,23 +536,24 @@ def check(
             for name in ("train", "val", "test")
             if context[f"X_{name}"] is not None
         },
+        "python": platform.python_version(),
+        "platform": f"{platform.system()} {platform.machine()}".strip(),
         "input_shape": first_shape("X_test", "X_train", "X_val"),
         "output_shape": first_shape("y_test", "y_train", "y_val"),
         "y_pred_supplied": bool(y_pred is not None and predict_error is None and predict is None),
     }
     for check_fn in _REGISTERED_CHECKS:
-        if getattr(check_fn, "check_name", check_fn.__name__) in skip:
+        if check_fn.check_name in skip:
             continue
         try:
-            report.add(check_fn(**context))
+            result = check_fn(**context)
         except Exception as exc:
-            report.add(
-                CheckResult(
-                    name=getattr(check_fn, "check_name", check_fn.__name__),
-                    status=Status.ERROR,
-                    summary=f"check raised: {exc!r}",
-                )
+            result = CheckResult(
+                name=check_fn.check_name, status=Status.ERROR, summary=f"check raised: {exc!r}"
             )
+        if result.status not in (Status.SKIP, Status.ERROR) and not result.assumes:
+            result.assumes = check_fn.assumes
+        report.add(result)
     return report
 
 

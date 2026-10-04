@@ -104,3 +104,7 @@ def roundtrip(**context: Any) -> CheckResult:
 
 
 roundtrip.check_name = "export.roundtrip"
+roundtrip.assumes = (
+    "The exported callable takes the same raw inputs as predict and applies its own "
+    "preprocessing."
+)

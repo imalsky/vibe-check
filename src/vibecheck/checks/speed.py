@@ -1,30 +1,37 @@
-"""Speed check: inference throughput and latency against a budget."""
+"""Speed check: inference throughput and single-input latency against a budget."""
 
 from __future__ import annotations
 
+import platform
 import time
 from typing import Any
 
 import numpy as np
 
-from .._utils import skip
+from .._utils import skip, to_numpy
 from ..core import CheckResult, Status
 
 
 def inference(**context: Any) -> CheckResult:
-    """Measure inference throughput / latency against a user-set budget.
+    """Measure inference throughput and single-input latency against a user-set budget.
 
-    Runs ``predict`` on ``X_test`` a few times after a warmup and reports the
-    median batch time, throughput (samples/second), and per-sample latency. The
-    budget lives under ``metadata['speed']``:
+    Runs ``predict`` on all of ``X_test`` a few times after a warmup and
+    reports the median batch time, the throughput (samples per second), and
+    the batch time per sample. It then times ``predict`` on a single input
+    row, which is what a host code pays when it calls the surrogate one cell
+    or one step at a time. Each timed call includes converting the output to
+    numpy, so work a framework queues asynchronously (on a GPU, say) is
+    finished inside the timing. The budget lives under ``metadata['speed']``:
 
-    - ``min_throughput``: required samples/second (FAIL if slower);
-    - ``max_latency_s``: allowed seconds per sample (FAIL if slower);
+    - ``min_throughput``: required samples per second on the full batch
+      (FAIL if slower);
+    - ``max_latency_s``: allowed seconds for one call on a single input
+      (FAIL if slower);
     - ``warmup`` (default 1) and ``repeats`` (default 3) control the timing.
 
-    With no budget set the check SKIPs and still reports the measured numbers in
-    ``metrics``. Needs ``predict`` and a non-empty ``X_test``. Timing depends on
-    the machine.
+    With no budget set the check SKIPs and still reports the measured numbers
+    in ``metrics``. Needs ``predict`` and a non-empty ``X_test``. Timing
+    depends on the machine; the details name it.
     """
     name = "speed.inference"
     metadata = context.get("metadata") or {}
@@ -39,30 +46,34 @@ def inference(**context: Any) -> CheckResult:
     if n == 0:
         return skip(name, "X_test is empty")
 
-    warmup = int(cfg.get("warmup", 1))
+    warmup = max(0, int(cfg.get("warmup", 1)))
     repeats = max(1, int(cfg.get("repeats", 3)))
     try:
-        for _ in range(max(0, warmup)):
-            predict(x)
-        times = []
-        for _ in range(repeats):
-            start = time.perf_counter()
-            predict(x)
-            times.append(time.perf_counter() - start)
+        batch_t = _median_time(predict, x, warmup, repeats)
+    except Exception as exc:
+        return CheckResult(name=name, status=Status.FAIL, summary=f"predict raised: {exc!r}")
+    try:
+        single_t = _median_time(predict, x[:1], warmup, repeats)
     except Exception as exc:
         return CheckResult(
-            name=name, status=Status.FAIL, summary=f"predict raised: {exc!r}"
+            name=name, status=Status.FAIL,
+            summary=f"predict raised on a single input: {exc!r}",
         )
 
-    median_t = float(np.median(times))
-    throughput = n / median_t if median_t > 0 else float("inf")
-    latency = median_t / n
+    throughput = n / batch_t if batch_t > 0 else float("inf")
     metrics = {
-        "median_batch_seconds": median_t,
+        "median_batch_seconds": batch_t,
         "throughput_samples_per_s": throughput,
-        "latency_per_sample_s": latency,
+        "batch_seconds_per_sample": batch_t / n,
+        "latency_single_s": single_t,
         "n_samples": float(n),
     }
+    details = (
+        f"Timed on {platform.machine() or 'an unknown machine'}, "
+        f"{platform.system() or 'unknown OS'}, Python {platform.python_version()}: "
+        f"median of {repeats} call(s) after {warmup} warmup call(s), each on all "
+        f"{n} rows and on one row."
+    )
 
     min_throughput = cfg.get("min_throughput")
     max_latency = cfg.get("max_latency_s")
@@ -70,15 +81,14 @@ def inference(**context: Any) -> CheckResult:
         metrics["min_throughput"] = float(min_throughput)
     if max_latency is not None:
         metrics["max_latency_s"] = float(max_latency)
+    measured = f"{throughput:.0f} samples/s in batches of {n}, {single_t:.3g} s for one input"
     if min_throughput is None and max_latency is None:
         return CheckResult(
             name=name,
             status=Status.SKIP,
-            summary=(
-                f"measured {throughput:.0f} samples/s; no budget set "
-                "(metadata['speed']) to evaluate against"
-            ),
+            summary=f"measured {measured}; no budget set (metadata['speed']) to evaluate against",
             metrics=metrics,
+            details=details,
         )
 
     failures = []
@@ -86,14 +96,15 @@ def inference(**context: Any) -> CheckResult:
         failures.append(
             f"throughput {throughput:.0f} < required {float(min_throughput):.0f} samples/s"
         )
-    if max_latency is not None and latency > float(max_latency):
+    if max_latency is not None and single_t > float(max_latency):
         failures.append(
-            f"latency {latency:.3g}s > budget {float(max_latency):.3g}s per sample"
+            f"single-input latency {single_t:.3g} s > budget {float(max_latency):.3g} s"
         )
 
     if failures:
         return CheckResult(
             name=name, status=Status.FAIL, summary="; ".join(failures), metrics=metrics,
+            details=details,
             action=(
                 "Batch more inputs per call, export to a compiled runtime, or revise "
                 "the budget to what the host code needs."
@@ -102,9 +113,30 @@ def inference(**context: Any) -> CheckResult:
     return CheckResult(
         name=name,
         status=Status.PASS,
-        summary=f"within budget: {throughput:.0f} samples/s, {latency:.3g}s/sample",
+        summary=f"within budget: {measured}",
         metrics=metrics,
+        details=details,
     )
 
 
 inference.check_name = "speed.inference"
+inference.assumes = (
+    "Timings hold for this machine, this load, and these batch sizes only."
+)
+
+
+def _median_time(predict: Any, x: np.ndarray, warmup: int, repeats: int) -> float:
+    """Median wall time of ``to_numpy(predict(x))`` over ``repeats`` calls after ``warmup``."""
+    for _ in range(warmup):
+        to_numpy(_first(predict(x)))
+    times = []
+    for _ in range(repeats):
+        start = time.perf_counter()
+        to_numpy(_first(predict(x)))
+        times.append(time.perf_counter() - start)
+    return float(np.median(times))
+
+
+def _first(out: Any) -> Any:
+    """The mean of a ``(mean, std)`` return, or the output itself."""
+    return out[0] if isinstance(out, (tuple, list)) and len(out) == 2 else out
