@@ -6,39 +6,58 @@ from typing import Any
 
 import numpy as np
 
-from .._utils import as_2d, get_array, names, predictions, skip, want_figures
+from .._plot import CYC, INK, MS, RED, colorbar, legend, map_panel, panels
+from .._utils import (
+    ACTION_NONFINITE,
+    NEED_PREDICTIONS,
+    as_2d,
+    get_array,
+    match_shape,
+    names,
+    predictions,
+    same_sample_shape,
+    shape_mismatch,
+    skip,
+    want_figures,
+)
 from ..core import CheckResult, Status
-
-
-def _squeezed(shape: tuple[int, ...]) -> tuple[int, ...]:
-    """Return ``shape`` with size-1 axes removed, e.g. ``(n, 1)`` -> ``(n,)``."""
-    return tuple(d for d in shape if d != 1)
 
 
 def pointwise(**context: Any) -> CheckResult:
     """Predicted-vs-true error, with a skill score against a mean baseline.
 
     Runs ``predict`` on ``X_test`` and compares to ``y_test``, reporting RMSE,
-    MAE, max absolute error, R^2, and a skill score relative to the naive
-    baseline of always predicting the (per-channel) training mean.
+    MAE, max absolute error, R^2, and a skill score: ``1 - RMSE / RMSE_base``,
+    where the baseline always predicts the training mean of each output value.
+    Skill is 1 for a perfect surrogate and 0 for one no better than the mean.
+
+    Skill is also computed per output channel, and the verdict uses the worst
+    channel. A pooled score is dominated by the channels with the largest
+    values, so a surrogate can score 0.99 overall while one channel, in small
+    units, has no skill at all. Channels are the columns of a ``(n, C)``
+    output and axis 1 of a ``(n, C, H, W)`` output. A ``(n, L)`` output
+    declared a field with ``metadata['error_field']['is_field']`` has no
+    channels, since its columns are grid points, and is judged on the pooled
+    skill.
 
     Verdict:
 
     - predictions with NaN/inf, a shape mismatch, or a raised ``predict`` -> FAIL;
-    - skill at or below zero (no better than predicting the mean) -> FAIL;
     - an RMSE budget ``metadata['error']['max_rmse']`` that is exceeded -> FAIL;
+    - skill at or below zero on any channel (no better than predicting the
+      mean) -> FAIL;
     - skill undefined because the target is constant -> WARN;
-    - positive but low skill (below ``warn_skill``, default 0.5) -> WARN;
+    - positive but low skill on any channel (below ``warn_skill``, default 0.5)
+      -> WARN;
     - otherwise PASS.
 
     A prediction is reshaped to ``y_test``'s shape only when the two shapes
-    agree after dropping size-1 axes. The training-mean baseline is used only
-    when ``y_train`` has the same per-sample shape as ``y_test``; otherwise
-    skill falls back to R^2 and the details say so. A per-channel RMSE table
-    follows for a vector output (every channel up to 20, else the ten worst)
-    and for the channel axis of a ``(n, C, H, W)`` output; a ``(n, L)`` output
-    declared a field with ``metadata['error_field']['is_field']`` gets none,
-    since its columns are grid points.
+    agree after dropping size-1 axes. The baseline is the training mean only
+    when ``y_train`` has the same per-sample shape as ``y_test``; otherwise it
+    is the test-set mean and the details say so. A per-channel table of RMSE
+    and skill follows (every channel up to 20, else the ten worst by skill).
+    A channel whose target is constant has no skill and is left out of the
+    verdict.
 
     Needs ``predict``, ``X_test``, and ``y_test``; SKIPs otherwise. Set
     ``metadata['make_figures'] = True`` for a predicted-vs-true scatter and a
@@ -52,21 +71,13 @@ def pointwise(**context: Any) -> CheckResult:
     if error:
         return CheckResult(name=name, status=Status.FAIL, summary=error)
     if y_hat is None or y_test is None:
-        return skip(name, "need y_test and predictions (predict with X_test, or y_pred)")
+        return skip(name, NEED_PREDICTIONS)
 
     y_true = y_test
-    if y_hat.shape != y_true.shape:
-        if _squeezed(y_hat.shape) == _squeezed(y_true.shape):
-            y_hat = y_hat.reshape(y_true.shape)
-        else:
-            return CheckResult(
-                name=name,
-                status=Status.FAIL,
-                summary=(
-                    f"prediction shape {y_hat.shape} does not match "
-                    f"y_test shape {y_true.shape}"
-                ),
-            )
+    aligned = match_shape(y_hat, y_true.shape)
+    if aligned is None:
+        return shape_mismatch(name, y_hat.shape, y_true.shape)
+    y_hat = aligned
 
     all_finite = bool(np.isfinite(y_hat).all())
     yt = y_true.ravel()
@@ -80,20 +91,55 @@ def pointwise(**context: Any) -> CheckResult:
 
     detail_lines = []
     y_train = get_array(context, "y_train")
-    if y_train is not None and _squeezed(y_train.shape[1:]) == _squeezed(
-        y_true.shape[1:]
-    ):
+    if y_train is not None and same_sample_shape(y_train.shape, y_true.shape):
         base = y_train.reshape(-1, *y_true.shape[1:]).mean(axis=0)
-        rmse_base = float(np.sqrt(np.mean((y_true - base) ** 2)))
-        skill = 1.0 - rmse / rmse_base if rmse_base > 0 else float("nan")
     else:
         if y_train is not None:
             detail_lines.append(
                 f"y_train per-sample shape {y_train.shape[1:]} does not match "
-                f"y_test per-sample shape {y_true.shape[1:]}; skill falls back "
-                "to R^2 instead of the training-mean baseline"
+                f"y_test per-sample shape {y_true.shape[1:]}; the skill baseline is "
+                "the test-set mean instead of the training mean"
             )
-        skill = r2
+        base = y_true.mean(axis=0)
+    rmse_base = float(np.sqrt(np.mean((y_true - base) ** 2)))
+    skill = 1.0 - rmse / rmse_base if rmse_base > 0 else float("nan")
+
+    # Per-channel RMSE and skill. A (n, C, H, W) output has its channels on axis 1;
+    # the columns of a (n, C) output are channels unless it is declared a 1-D field.
+    if y_true.ndim >= 4:
+        n_ch = y_true.shape[1]
+        pool = (0, *range(2, y_true.ndim))
+        per_ch = np.sqrt(((y_hat - y_true) ** 2).mean(axis=pool))
+        per_ch_base = np.sqrt(((y_true - base) ** 2).mean(axis=pool))
+    else:
+        n_ch = int(np.prod(y_true.shape[1:])) if y_true.ndim >= 2 else 1
+        flat = y_true.reshape(y_true.shape[0], -1)
+        per_ch = np.sqrt(((y_hat.reshape(flat.shape) - flat) ** 2).mean(axis=0))
+        per_ch_base = np.sqrt(((flat - np.ravel(base)) ** 2).mean(axis=0))
+    is_field = (metadata.get("error_field") or {}).get("is_field", False)
+    has_channels = n_ch > 1 and ((y_true.ndim == 2 and not is_field) or y_true.ndim >= 4)
+    channels, note = names(context, "output_names", n_ch, "channel")
+    worst_ch = None
+    if has_channels:
+        with np.errstate(divide="ignore", invalid="ignore"):
+            per_ch_skill = np.where(per_ch_base > 0, 1.0 - per_ch / per_ch_base, np.nan)
+        if np.isfinite(per_ch_skill).any():
+            worst_ch = int(np.nanargmin(per_ch_skill))
+        by_skill = np.argsort(np.nan_to_num(per_ch_skill, nan=np.inf))  # constant channels last
+        order = range(n_ch) if n_ch <= 20 else by_skill[:10]
+        detail_lines.append(
+            "Per-channel RMSE and skill:" if n_ch <= 20
+            else f"Worst 10 of {n_ch} channels by skill:"
+        )
+        detail_lines += [
+            f"- {channels[i]}: RMSE {per_ch[i]:.4g}, skill {per_ch_skill[i]:.3f}"
+            if np.isfinite(per_ch_skill[i])
+            else f"- {channels[i]}: RMSE {per_ch[i]:.4g}, skill undefined (constant target)"
+            for i in order
+        ]
+        if note:
+            detail_lines.append(note)
+    details = "\n".join(detail_lines)
 
     max_rmse = cfg.get("max_rmse")
     warn_skill = float(cfg.get("warn_skill", 0.5))
@@ -105,95 +151,55 @@ def pointwise(**context: Any) -> CheckResult:
         "skill_vs_mean_baseline": skill,
         "warn_skill": warn_skill,
     }
+    if worst_ch is not None:
+        metrics["worst_channel_skill"] = float(per_ch_skill[worst_ch])
+        metrics["worst_channel_index"] = float(worst_ch)
     if max_rmse is not None:
         metrics["max_rmse"] = float(max_rmse)
-
-    if y_true.ndim >= 4:
-        # (n, C, H, W, ...): axis 1 holds the channels, the grid axes follow.
-        n_ch = y_true.shape[1]
-        grid_axes = (0, *range(2, y_true.ndim))
-        per_ch = np.sqrt(((y_hat - y_true) ** 2).mean(axis=grid_axes))
-    else:
-        n_ch = int(np.prod(y_true.shape[1:])) if y_true.ndim >= 2 else 1
-        per_ch = np.sqrt(
-            ((y_hat.reshape(y_true.shape[0], -1) - y_true.reshape(y_true.shape[0], -1)) ** 2)
-            .mean(axis=0)
-        )
-    # Columns of a (n, C) output are channels unless it is declared a 1-D field (grid
-    # points, which error.field covers); a (n, C, H, W) output has its channels on axis 1.
-    vector = y_true.ndim == 2 and not (metadata.get("error_field") or {}).get("is_field", False)
-    if n_ch > 1 and (vector or y_true.ndim >= 4):
-        # Every channel when there are few; for a wide vector output, the ten worst.
-        channels, note = names(context, "output_names", n_ch, "channel")
-        order = range(n_ch) if n_ch <= 20 else np.argsort(-per_ch)[:10]
-        detail_lines.append(
-            "Per-channel RMSE:" if n_ch <= 20 else f"Worst 10 of {n_ch} channels by RMSE:"
-        )
-        detail_lines += [f"- {channels[i]}: {per_ch[i]:.4g}" for i in order]
-        if note:
-            detail_lines.append(note)
-    details = "\n".join(detail_lines)
 
     figures = []
     plt = want_figures(context)
     if plt is not None and resid.size:
         finite = np.isfinite(yt) & np.isfinite(yp)
-        yt_f, yp_f, resid_f = yt[finite], yp[finite], resid[finite]
-        if yt_f.size:
-            rng = np.random.default_rng(0)
-            idx = (
-                rng.choice(yt_f.size, size=2000, replace=False)
-                if yt_f.size > 2000
-                else slice(None)
-            )
-            fig1, ax1 = plt.subplots(figsize=(4, 4))
-            ax1.scatter(yt_f[idx], yp_f[idx], s=6, alpha=0.4, color="C0")
-            lims = [
-                float(min(yt_f.min(), yp_f.min())),
-                float(max(yt_f.max(), yp_f.max())),
-            ]
-            ax1.plot(lims, lims, "--", color="#888888", lw=1)
-            ax1.set_xlabel("true")
-            ax1.set_ylabel("predicted")
-            ax1.set_title("error.pointwise: predicted vs true")
-            fig1.tight_layout()
-            fig2, ax2 = plt.subplots(figsize=(5, 3))
-            ax2.hist(resid_f, bins=40, color="C0")
-            ax2.set_xlabel("residual (predicted - true)")
-            ax2.set_ylabel("count")
-            ax2.set_title("error.pointwise: residuals")
-            fig2.tight_layout()
-            figures += [fig1, fig2]
+        if finite.any():
+            figures = _pointwise_figures(plt, yt[finite], yp[finite])
 
-    skill_val = skill if np.isfinite(skill) else r2
-
+    # The verdict uses the worst channel when there are channels, else the pooled skill.
+    if worst_ch is not None:
+        judged, where = float(per_ch_skill[worst_ch]), f" on {channels[worst_ch]}"
+    else:
+        judged, where = skill, ""
     action = ""
     if not all_finite:
         status = Status.FAIL
         summary = "predictions contain NaN or inf"
-        action = _ACTION_NONFINITE
+        action = ACTION_NONFINITE
     elif max_rmse is not None and rmse > float(max_rmse):
         status = Status.FAIL
         summary = f"RMSE {rmse:.4g} exceeds the budget {float(max_rmse):.4g}"
         action = _ACTION_BUDGET
-    elif not np.isfinite(skill_val):
+    elif not np.isfinite(judged):
         status = Status.WARN
         summary = f"RMSE {rmse:.4g}; skill undefined (constant target)"
         action = (
             "The target is constant on the test split, so the error says little; "
             "test on a wider set."
         )
-    elif skill_val <= 0:
+    elif judged <= 0:
         status = Status.FAIL
-        summary = f"no skill: RMSE {rmse:.4g} is no better than predicting the mean"
+        summary = f"no skill{where}: its error is no better than predicting the mean"
+        if where:
+            summary += f" (overall skill {skill:.2f})"
         action = _ACTION_NO_SKILL
-    elif skill_val < warn_skill:
+    elif judged < warn_skill:
         status = Status.WARN
-        summary = f"low skill {skill_val:.2f} (RMSE {rmse:.4g})"
+        summary = f"low skill {judged:.2f}{where} (overall RMSE {rmse:.4g}, skill {skill:.2f})"
         action = "Look at the worst channels in the table; add data or capacity where they fail."
     else:
         status = Status.PASS
-        summary = f"RMSE {rmse:.4g}, skill {skill_val:.2f}"
+        summary = f"RMSE {rmse:.4g}, skill {skill:.2f}"
+        if where:
+            summary += f" (worst channel {channels[worst_ch]}, {judged:.2f})"
 
     return CheckResult(
         name=name,
@@ -206,10 +212,6 @@ def pointwise(**context: Any) -> CheckResult:
     )
 
 
-_ACTION_NONFINITE = (
-    "Find the inputs that give non-finite outputs; clip or renormalize them, or "
-    "restrict the domain."
-)
 _ACTION_BUDGET = "Train longer or enlarge the model, or revise the budget if it was a guess."
 _ACTION_NO_SKILL = (
     "The surrogate is not learning the mapping: check that inputs and outputs are "
@@ -226,8 +228,9 @@ def field(**context: Any) -> CheckResult:
     For surrogates whose output is a spatial field (a 1-D profile, a 2-D map,
     etc.) this check reports the field RMSE, the mean and max
     absolute percent error (per sample, normalized by that sample's mean
-    magnitude), the worst sample, and a skill score against the mean-field
-    baseline. Multi-channel fields ``(n, C, H, W)`` are pooled across
+    magnitude; a sample whose mean magnitude is below 1e-8 of the dataset's
+    is normalized by that floor instead), the worst sample, and a skill score
+    against the mean-field baseline. Multi-channel fields ``(n, C, H, W)`` are pooled across
     channels here; ``error.pointwise`` reports the per-channel RMSE.
 
     An output with two or more trailing axes, ``(n, H, W)`` or ``(n, C, H, W)``,
@@ -249,7 +252,8 @@ def field(**context: Any) -> CheckResult:
     the high band when its share is at least ``min_band_share`` (default
     1e-4).
 
-    Verdict: NaN/inf or shape mismatch -> FAIL; no skill vs the mean field ->
+    Verdict: NaN/inf or shape mismatch -> FAIL; field RMSE above the budget
+    ``max_rmse``, when one is set -> FAIL; no skill vs the mean field ->
     FAIL; mean percent error above ``fail_pct`` (default 20) -> FAIL; above
     ``warn_pct`` (default 5) -> WARN; high-band relative error above
     ``warn_high_band`` (default 0.5) on a band that carries energy -> WARN,
@@ -257,10 +261,12 @@ def field(**context: Any) -> CheckResult:
     handled as in ``pointwise``. The mean-field baseline uses ``y_train``
     only when its per-sample shape matches ``y_test``; otherwise it is
     derived from ``y_test`` and the details say so. With
-    ``metadata['make_figures'] = True`` a side-by-side true / predicted /
-    percent-error panel for the worst sample (largest per-sample percent
-    error) and a power-spectrum panel are attached; both are skipped when
-    predictions are not finite.
+    ``metadata['make_figures'] = True`` the worst sample (largest per-sample
+    percent error) is drawn: for a 2-D field, three maps (true, predicted on
+    the same colour scale, and percent error); for a 1-D field, true and
+    predicted profiles beside the percent error. A power-spectrum panel
+    follows. A ``(C, H, W)`` sample is drawn through its first channel. No
+    figures are drawn when predictions are not finite.
     """
     name = "error.field"
     metadata = context.get("metadata") or {}
@@ -270,7 +276,7 @@ def field(**context: Any) -> CheckResult:
     if error:
         return CheckResult(name=name, status=Status.FAIL, summary=error)
     if y_hat is None or y_test is None:
-        return skip(name, "need y_test and predictions (predict with X_test, or y_pred)")
+        return skip(name, NEED_PREDICTIONS)
 
     y_true = y_test
     field_shape = y_true.shape[1:]
@@ -282,24 +288,19 @@ def field(**context: Any) -> CheckResult:
             "profile, say)",
         )
 
-    if y_hat.shape != y_true.shape:
-        if _squeezed(y_hat.shape) == _squeezed(y_true.shape):
-            y_hat = y_hat.reshape(y_true.shape)
-        else:
-            return CheckResult(
-                name=name,
-                status=Status.FAIL,
-                summary=(
-                    f"prediction shape {y_hat.shape} does not match "
-                    f"y_test shape {y_true.shape}"
-                ),
-            )
+    aligned = match_shape(y_hat, y_true.shape)
+    if aligned is None:
+        return shape_mismatch(name, y_hat.shape, y_true.shape)
+    y_hat = aligned
 
     all_finite = bool(np.isfinite(y_hat).all())
     axes = tuple(range(1, y_true.ndim))
     per_sample_mae = np.abs(y_hat - y_true).mean(axis=axes)
-    denom = np.abs(y_true).mean(axis=axes) + 1e-8
-    per_sample_pct = 100.0 * per_sample_mae / denom
+    # Percent of each sample's mean magnitude. The floor is relative to the data, so a
+    # field in small units (values near 1e-9, say) is not swamped by a fixed epsilon.
+    magnitude = np.abs(y_true).mean(axis=axes)
+    floor = max(1e-8 * float(magnitude.mean()), np.finfo(float).tiny)
+    per_sample_pct = 100.0 * per_sample_mae / np.maximum(magnitude, floor)
     mean_abs_pct = float(np.mean(per_sample_pct))
     max_abs_pct = float(np.max(per_sample_pct))
     worst = int(np.argmax(per_sample_pct))
@@ -307,7 +308,7 @@ def field(**context: Any) -> CheckResult:
 
     detail_lines = []
     y_train = get_array(context, "y_train")
-    if y_train is not None and _squeezed(y_train.shape[1:]) == _squeezed(field_shape):
+    if y_train is not None and same_sample_shape(y_train.shape, y_true.shape):
         ref = y_train
     else:
         if y_train is not None:
@@ -361,13 +362,13 @@ def field(**context: Any) -> CheckResult:
     figures = []
     plt = want_figures(context)
     if plt is not None and all_finite:
-        figures = _field_figures(plt, y_true[worst], y_hat[worst])
+        figures = _field_figures(plt, y_true[worst], y_hat[worst], floor)
         figures.append(_spectrum_figure(plt, *spectrum))
 
     action = ""
     if not all_finite:
         status, summary = Status.FAIL, "field predictions contain NaN or inf"
-        action = _ACTION_NONFINITE
+        action = ACTION_NONFINITE
     elif max_rmse is not None and rmse > float(max_rmse):
         status = Status.FAIL
         summary = f"field RMSE {rmse:.4g} exceeds budget {float(max_rmse):.4g}"
@@ -463,19 +464,18 @@ def _spectral_bands(y_true: np.ndarray, y_hat: np.ndarray):
 
 def _spectrum_figure(plt, k, spec_true, spec_pred, kmax):
     """True and predicted power against wavenumber, with the band edges marked."""
-    fig, ax = plt.subplots(figsize=(5, 3.2))
+    fig, ax = panels(plt)
     m = k > 0
-    ax.plot(k[m], spec_true[m], color="#222222", lw=1, label="true")
-    ax.plot(k[m], spec_pred[m], color="C0", lw=1, ls="--", label="predicted")
-    for edge in (kmax / 3.0, 2.0 * kmax / 3.0):
-        ax.axvline(edge, ls=":", lw=1, color="#57606a")
+    ax.plot(k[m], spec_true[m], color=INK, lw=2.0, label="true")
+    ax.plot(k[m], spec_pred[m], color=RED, lw=1.2, ls="--", label="predicted")
+    for i, edge in enumerate((kmax / 3.0, 2.0 * kmax / 3.0)):
+        ax.axvline(edge, color=INK, lw=0.8, ls=":", label="band edges" if i == 0 else None)
     ax.set_xscale("log")
     ax.set_yscale("log")
-    ax.set_xlabel("wavenumber")
-    ax.set_ylabel("power")
-    ax.set_title("error.field: power spectrum")
-    ax.legend(frameon=False, fontsize=8)
-    fig.tight_layout()
+    ax.set_xlim(float(k[m].min()), float(k[m].max()))
+    ax.set_xlabel("wavenumber (cycles per domain)")
+    ax.set_ylabel("spectral power")
+    legend(ax)
     return fig
 
 
@@ -508,17 +508,10 @@ def by_input(**context: Any) -> CheckResult:
         return CheckResult(name=name, status=Status.FAIL, summary=error)
     if y_hat is None or y_test is None or x_test is None:
         return skip(name, "need X_test, y_test, and predictions (predict with X_test, or y_pred)")
-    if y_hat.shape != y_test.shape:
-        if _squeezed(y_hat.shape) != _squeezed(y_test.shape):
-            return CheckResult(
-                name=name,
-                status=Status.FAIL,
-                summary=(
-                    f"prediction shape {y_hat.shape} does not match "
-                    f"y_test shape {y_test.shape}"
-                ),
-            )
-        y_hat = y_hat.reshape(y_test.shape)
+    aligned = match_shape(y_hat, y_test.shape)
+    if aligned is None:
+        return shape_mismatch(name, y_hat.shape, y_test.shape)
+    y_hat = aligned
     n = y_test.shape[0]
     x2 = as_2d(x_test)
     if x2.shape[0] != n:
@@ -532,7 +525,7 @@ def by_input(**context: Any) -> CheckResult:
     if not np.isfinite(sq).all():
         return CheckResult(
             name=name, status=Status.FAIL, summary="predictions contain NaN or inf",
-            action=_ACTION_NONFINITE,
+            action=ACTION_NONFINITE,
         )
     overall = float(np.sqrt(sq.mean()))
 
@@ -606,15 +599,12 @@ def by_input(**context: Any) -> CheckResult:
     plt = want_figures(context)
     if plt is not None:
         centers, curve = curves[j]
-        fig, ax = plt.subplots(figsize=(5, 3.2))
-        ax.plot(centers, curve, "o-", color="C0", ms=4, lw=1, label="RMSE per bin")
-        ax.axhline(overall, ls="--", lw=1, color="#57606a", label="overall")
-        ax.set_ylim(bottom=0)
-        ax.set_xlabel(label)
+        fig, ax = panels(plt)
+        ax.plot(centers, curve, "o-", color=CYC[0], ms=MS, lw=1.5, label="RMSE per bin")
+        ax.axhline(overall, color=INK, lw=1.0, ls="--", label="overall RMSE")
+        ax.set_xlabel(f"{label} (bin mean)")
         ax.set_ylabel("RMSE")
-        ax.set_title(f"error.by_input: RMSE by {label}")
-        ax.legend(frameon=False, fontsize=8)
-        fig.tight_layout()
+        legend(ax)
         figures.append(fig)
 
     action = "Add training data in that input region, or state it as outside the valid domain."
@@ -645,41 +635,68 @@ by_input.check_name = "error.by_input"
 field.check_name = "error.field"
 
 
-def _field_figures(plt, true_field: np.ndarray, pred_field: np.ndarray) -> list:
-    """Build the true / predicted / percent-error panel for one field sample.
+def _field_figures(plt, true_field: np.ndarray, pred_field: np.ndarray, floor: float) -> list:
+    """Figures of one field sample: true, predicted, and percent error.
 
-    A ``(C, H, W)`` sample is shown through its first channel.
+    A 2-D sample gives three square maps, each with its own colorbar; the true
+    and predicted maps share one colour scale so they can be compared by eye.
+    A 1-D sample gives one figure of two panels. A ``(C, H, W)`` sample is
+    drawn through its first channel. ``floor`` is the check's lower bound on
+    the mean magnitude, so the percent error matches the reported numbers.
     """
     true_field = np.asarray(true_field)
     pred_field = np.asarray(pred_field)
     if true_field.ndim == 3:
         true_field, pred_field = true_field[0], pred_field[0]
-    pct = 100.0 * (pred_field - true_field) / (np.abs(true_field).mean() + 1e-8)
+    pct = 100.0 * (pred_field - true_field) / max(float(np.abs(true_field).mean()), floor)
+    pct_label = "error (% of mean |true|)"
 
     if true_field.ndim == 2:
-        fig, axs = plt.subplots(1, 3, figsize=(11, 3.2))
-        span = float(np.abs(pct).max()) or 1.0  # diverging map centred on zero
-        panels = [
-            (axs[0], true_field, "true", "viridis", {}),
-            (axs[1], pred_field, "predicted", "viridis", {}),
-            (axs[2], pct, "percent error", "coolwarm", {"vmin": -span, "vmax": span}),
-        ]
-        for ax, data, title, cmap, limits in panels:
-            im = ax.imshow(data, aspect="auto", cmap=cmap, **limits)
-            ax.set_title(title)
-            fig.colorbar(im, ax=ax, fraction=0.046)
-        fig.suptitle("error.field: worst sample")
-        fig.tight_layout()
-        return [fig]
+        low = float(min(true_field.min(), pred_field.min()))
+        high = float(max(true_field.max(), pred_field.max()))
+        span = float(np.abs(pct).max()) or 1.0  # a diverging scale centred on zero
+        figures = []
+        for data, label, style in (
+            (true_field, "true value", {"cmap": "cividis", "vmin": low, "vmax": high}),
+            (pred_field, "predicted value", {"cmap": "cividis", "vmin": low, "vmax": high}),
+            (pct, pct_label, {"cmap": "RdBu_r", "vmin": -span, "vmax": span}),
+        ):
+            fig, ax = map_panel(plt)
+            image = ax.imshow(data, origin="lower", aspect="auto", **style)
+            ax.set_xlabel("grid index, last axis")
+            ax.set_ylabel("grid index, first axis")
+            colorbar(fig, image, ax, label)
+            figures.append(fig)
+        return figures
 
     grid = np.arange(true_field.size)
-    fig, axs = plt.subplots(1, 2, figsize=(9, 3.2))
-    axs[0].plot(grid, true_field.ravel(), color="#222222", lw=1, label="true")
-    axs[0].plot(grid, pred_field.ravel(), color="C0", lw=1, ls="--", label="predicted")
-    axs[0].set_title("true vs predicted")
-    axs[0].legend()
-    axs[1].plot(grid, pct.ravel(), color="#cf222e", lw=1)
-    axs[1].set_title("percent error")
-    fig.suptitle("error.field: worst sample")
-    fig.tight_layout()
+    fig, (ax_val, ax_err) = panels(plt, 2)
+    ax_val.plot(grid, true_field.ravel(), color=INK, lw=2.0, label="true")
+    ax_val.plot(grid, pred_field.ravel(), color=RED, lw=1.2, ls="--", label="predicted")
+    ax_val.set_xlabel("grid index")
+    ax_val.set_ylabel("value")
+    legend(ax_val)
+    ax_err.plot(grid, pct.ravel(), color=CYC[0], lw=1.5)
+    ax_err.set_xlabel("grid index")
+    ax_err.set_ylabel(pct_label)
     return [fig]
+
+
+def _pointwise_figures(plt, yt: np.ndarray, yp: np.ndarray) -> list:
+    """Predicted against true values, and the residual histogram, from finite values only."""
+    rng = np.random.default_rng(0)
+    idx = rng.choice(yt.size, size=2000, replace=False) if yt.size > 2000 else slice(None)
+    fig1, ax1 = panels(plt)
+    ax1.plot(yt[idx], yp[idx], "o", ms=MS, color=INK, alpha=0.4, ls="", label="test values")
+    lims = [float(min(yt.min(), yp.min())), float(max(yt.max(), yp.max()))]
+    ax1.plot(lims, lims, color=RED, lw=1.2, ls="--", label="predicted = true")
+    ax1.set_xlim(*lims)
+    ax1.set_ylim(*lims)
+    ax1.set_xlabel("true value")
+    ax1.set_ylabel("predicted value")
+    legend(ax1)
+    fig2, ax2 = panels(plt)
+    ax2.hist(yp - yt, bins=40, histtype="step", color=CYC[0], lw=1.5)
+    ax2.set_xlabel("residual (predicted - true)")
+    ax2.set_ylabel("count")
+    return [fig1, fig2]

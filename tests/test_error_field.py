@@ -66,7 +66,8 @@ def test_field_figure_for_2d_field():
         X_test=x, y_test=y, y_train=y, predict=lambda xx: y + 1e-4,
         metadata={"make_figures": True},
     )
-    assert len(result.figures) == 2  # field panel and spectrum
+    assert len(result.figures) == 4  # true, predicted, and percent-error maps, then spectrum
+    assert all(fig.axes[0].images for fig in result.figures[:3])
 
 
 def test_field_figure_for_1d_field():
@@ -145,8 +146,8 @@ def test_field_figure_for_multichannel_2d_field():
         X_test=x, y_test=y, y_train=y, predict=lambda xx: y + 1e-4,
         metadata={"make_figures": True},
     )
-    assert len(result.figures) == 2  # field panel and spectrum
-    assert all(ax.images for ax in result.figures[0].axes[:3])  # three maps, not lines
+    assert len(result.figures) == 4  # three maps of the first channel, then spectrum
+    assert all(fig.axes[0].images for fig in result.figures[:3])
 
 
 _FIELD_1D = {"error_field": {"is_field": True}}  # a (n, L) output is a field only when said so
@@ -235,4 +236,15 @@ def test_field_spectrum_panel_for_2d_field():
         X_test=x, y_test=y, y_train=y, predict=lambda xx: y + 1e-4,
         metadata={"make_figures": True},
     )
-    assert len(result.figures) == 2
+    assert len(result.figures) == 4
+    assert result.figures[-1].axes[0].get_xscale() == "log"  # the spectrum comes last
+
+
+def test_field_percent_error_is_not_swamped_in_small_units():
+    # Fields near 1e-9 with a 10% error. A fixed 1e-8 epsilon in the denominator
+    # used to report about 1%; the floor is now relative to the data.
+    y = 1e-9 * (2.0 + _fields(23))
+    x = np.zeros((y.shape[0], 2))
+    result = error.field(X_test=x, y_test=y, y_train=y, predict=lambda xx: 1.1 * y)
+    assert abs(result.metrics["mean_abs_percent_error"] - 10.0) < 0.5
+    assert result.status is vc.Status.WARN

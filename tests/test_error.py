@@ -142,8 +142,8 @@ def test_pointwise_falls_back_when_y_train_shape_mismatches():
 
     result = error.pointwise(X_test=x, y_test=y, y_train=y_train, predict=predict)
     assert result.status is vc.Status.PASS
-    assert "falls back to R^2" in result.details
-    assert result.metrics["skill_vs_mean_baseline"] == result.metrics["r2"]
+    assert "the test-set mean instead of the training mean" in result.details
+    assert result.metrics["skill_vs_mean_baseline"] == 1.0
 
 
 def test_pointwise_warn_on_constant_target():
@@ -161,7 +161,7 @@ def test_pointwise_per_channel_table_uses_channel_axis_for_fields():
     y_hat = y.copy()
     y_hat[:, 2] += 1.0  # channel 2 carries all the error
     result = error.pointwise(X_test=np.zeros((20, 1)), y_test=y, predict=lambda xx: y_hat)
-    assert "channel 2: 1" in result.details
+    assert "channel 2: RMSE 1," in result.details
     assert "channel 3" not in result.details
 
 
@@ -181,8 +181,8 @@ def test_pointwise_lists_the_worst_channels_of_a_wide_output():
     y_hat[:, 7] += 3.0  # channel 7 carries the error
     result = error.pointwise(X_test=np.zeros((50, 1)), y_test=y, predict=lambda xx: y_hat)
     lines = result.details.splitlines()
-    assert lines[0] == "Worst 10 of 30 channels by RMSE:"
-    assert lines[1].startswith("- channel 7: 3")
+    assert lines[0] == "Worst 10 of 30 channels by skill:"
+    assert lines[1].startswith("- channel 7: RMSE 3")
     assert len(lines) == 11
 
 
@@ -194,3 +194,31 @@ def test_pointwise_has_no_channel_table_for_a_declared_1d_field():
         metadata={"error_field": {"is_field": True}},
     )
     assert "channel" not in result.details
+
+
+def test_pointwise_fails_a_channel_the_pooled_skill_hides():
+    # Channel 0 is in large units and fit well; channel 1 is in small units and
+    # predicted as its mean. The pooled skill is near 1, which used to PASS.
+    rng = np.random.default_rng(15)
+    y = np.column_stack([rng.normal(0.0, 1000.0, 500), rng.normal(0.0, 1e-3, 500)])
+    y_hat = np.column_stack([y[:, 0] + rng.normal(0.0, 1.0, 500), np.zeros(500)])
+    result = error.pointwise(
+        X_test=np.zeros((500, 1)), y_test=y, y_train=y, predict=lambda xx: y_hat,
+        metadata={"output_names": ["pressure", "abundance"]},
+    )
+    assert result.metrics["skill_vs_mean_baseline"] > 0.99
+    assert result.status is vc.Status.FAIL
+    assert "no skill on abundance" in result.summary
+    assert result.metrics["worst_channel_index"] == 1.0
+
+
+def test_pointwise_warns_on_one_weak_channel():
+    rng = np.random.default_rng(16)
+    y = rng.normal(size=(500, 3))
+    y_hat = y.copy()
+    y_hat[:, 2] = 0.3 * y[:, 2]  # skill about 0.3 on channel 2 alone
+    result = error.pointwise(
+        X_test=np.zeros((500, 1)), y_test=y, y_train=y, predict=lambda xx: y_hat
+    )
+    assert result.status is vc.Status.WARN
+    assert "on channel 2" in result.summary
