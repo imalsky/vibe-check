@@ -26,7 +26,10 @@ def pastel(color: str, keep: float = 0.6) -> tuple[float, ...]:
 
 def panels(plt, ncols: int = 1):
     """A figure of ``ncols`` square panels in one row. Returns ``(fig, axes)``."""
-    return plt.subplots(1, ncols, figsize=(PANEL * ncols, PANEL), constrained_layout=True)
+    fig, axes = plt.subplots(1, ncols, figsize=(PANEL * ncols, PANEL), constrained_layout=True)
+    for ax in np.atleast_1d(axes):
+        ax.set_box_aspect(1)
+    return fig, axes
 
 
 def map_panel(plt):

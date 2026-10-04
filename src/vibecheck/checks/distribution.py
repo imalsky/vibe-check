@@ -553,6 +553,7 @@ def _drift_figure(
     idx = np.arange(n_feat)
     if n_feat <= 100:
         ax_ks.plot(idx, ks, "o", ms=MS, color=CYC[0], ls="", label=f"train vs {fig_label}")
+        ax_ks.set_xlim(-0.5, n_feat - 0.5)  # features are categories: keep the end markers in view
     else:
         ax_ks.plot(idx, ks, color=CYC[0], lw=0.7, label=f"train vs {fig_label}")
     warn_line, fail_line = thresholds[fig_label]

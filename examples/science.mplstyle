@@ -1,4 +1,4 @@
-# Matplotlib style for the example reports.
+# Matplotlib style for the example reports and the README figures.
 
 figure.figsize : 8, 6
 figure.dpi : 100
@@ -7,7 +7,7 @@ savefig.bbox : tight
 
 font.size : 12
 font.family : serif
-font.serif : Palatino, DejaVu Serif, Times New Roman, serif
+font.serif : Times New Roman, Palatino, DejaVu Serif, serif
 
 axes.linewidth : 1.5
 axes.labelsize : large
@@ -20,7 +20,7 @@ axes.formatter.limits : -6, 6
 axes.formatter.use_mathtext : True
 mathtext.fontset : stix
 axes.formatter.useoffset : False
-axes.prop_cycle : cycler('color', ['2753DB', 'DB5217', '5FDBA5', 'DB81C8', 'DBD078'])
+axes.prop_cycle : cycler('color', ['0072B2', 'D55E00', '009E73', 'E69F00', 'CC79A7', '56B4E9'])
 
 xtick.direction : in
 xtick.top : True
@@ -46,6 +46,9 @@ grid.linestyle : :
 grid.linewidth : 0.5
 legend.frameon : False
 legend.borderaxespad : 1
+legend.fontsize : 10
+legend.handlelength : 1.5
+legend.labelspacing : 0.3
 lines.markersize : 8
 patch.force_edgecolor : True
 patch.edgecolor : k
