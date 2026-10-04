@@ -4,7 +4,7 @@ Integrates one long Lorenz trajectory with fixed-step RK4 (fixed steps so the
 trajectory is identical across machines), trains an MLP to predict the next
 HORIZON states, and runs vibe-check on it. A per-channel predictive standard
 deviation from validation residuals exercises the calibration check. Writes
-report.md and report.html next to this file.
+report.md, report.html, and report.json next to this file.
 
     python examples/lorenz/run.py
 """
@@ -112,6 +112,7 @@ def main():
 
     metadata = {
         "normalization": {"mean": x_mu, "std": x_sd},
+        "target_normalization": {"mean": y_mu, "std": y_sd},
         "feature_names": ["x", "y", "z"],
         "output_names": [f"{c} t+{k}" for k in range(1, HORIZON + 1) for c in "xyz"],
         "predicted_std": predicted_std,

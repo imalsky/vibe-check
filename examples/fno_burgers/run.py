@@ -3,8 +3,8 @@
 Generates a Burgers dataset (initial condition -> solution at a fixed time)
 with a pseudo-spectral solver, trains a small FNO on it, and runs vibe-check.
 The output is a spatial field, so this example exercises error.field and a
-TorchScript export round-trip. Writes report.md and report.html next to this
-file. Needs torch (see requirements.txt).
+TorchScript export round-trip. Writes report.md, report.html, and report.json
+next to this file. Needs torch (see requirements.txt).
 
     python examples/fno_burgers/run.py
 """
@@ -176,6 +176,7 @@ def main():
 
     metadata = {
         "normalization": {"mean": x_mu, "std": x_sd},
+        "target_normalization": {"mean": y_mu, "std": y_sd},
         # Allow a 10% margin on the training envelope per grid point.
         "coverage": {"margin": 0.1},
         "predicted_std": predicted_std,

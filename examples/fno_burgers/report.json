@@ -1,14 +1,23 @@
 {
   "overall": "warn",
+  "counts": {
+    "skip": 1,
+    "pass": 10,
+    "warn": 1,
+    "fail": 0,
+    "error": 0
+  },
   "run": {
     "vibecheck": "0.1.0",
-    "numpy": "2.5.2",
-    "timestamp": "2026-09-05T21:57:34Z",
+    "numpy": "2.5.3",
+    "timestamp": "2026-10-04T02:30:11Z",
     "splits": {
       "train": 700,
       "val": 150,
       "test": 150
     },
+    "python": "3.12.14",
+    "platform": "Darwin arm64",
     "input_shape": [
       64
     ],
@@ -21,12 +30,16 @@
     {
       "name": "leakage.normalization",
       "status": "pass",
-      "summary": "normalization statistics match the train-only statistics",
+      "summary": "input and target normalization statistics match the train-only statistics",
       "action": "",
+      "assumes": "The statistics given in metadata are the ones the model's pipeline applied to its inputs (and targets).",
       "metrics": {
         "rel_distance_to_train_stats": 0.0,
-        "rel_distance_to_full_stats": 0.00783866357618975,
-        "rtol": 0.001
+        "rel_distance_to_full_stats": 0.017186291642674288,
+        "rtol": 0.001,
+        "target_rel_distance_to_train_stats": 0.0,
+        "target_rel_distance_to_full_stats": 0.013101948572322568,
+        "target_rtol": 0.001
       },
       "details": ""
     },
@@ -35,6 +48,7 @@
       "status": "pass",
       "summary": "no duplicate or near-duplicate rows detected across splits",
       "action": "",
+      "assumes": "Rows are independent samples; related rows that are not near-identical, such as neighbouring states of one trajectory, are not seen unless the split is made by trajectory or group.",
       "metrics": {
         "exact_duplicate_rows": 0.0,
         "near_duplicate_rows": 0.0,
@@ -46,43 +60,49 @@
     {
       "name": "distribution.coverage",
       "status": "pass",
-      "summary": "0.0% of test points outside the training domain (within tolerance)",
+      "summary": "0.0% of test points outside the training domain (within tolerance, warn threshold 1.6%)",
       "action": "",
+      "assumes": "The envelope judges one feature at a time, so a point inside every range can still be far from the training data jointly; nearest-neighbour mode weighs every standardized feature equally.",
       "metrics": {
         "frac_test_out_of_domain": 0.0,
+        "expected_frac_iid": 0.002857142857142857,
         "n_features_with_extrapolation": 0.0,
         "max_feature_out_of_domain_frac": 0.0,
         "max_excursion_in_feature_ranges": 0.0,
-        "warn_frac": 0.27722870158803026,
-        "fail_frac": 0.5544574031760605
+        "margin": 0.1,
+        "warn_frac": 0.015931498501311488,
+        "fail_frac": 0.1
       },
-      "details": ""
+      "details": "iid test points would fall outside the envelope at about 0.3% (leave-one-out estimate on the training rows)."
     },
     {
       "name": "distribution.drift",
       "status": "pass",
-      "summary": "train and held-out marginals are close (max KS 0.11)",
+      "summary": "no marginal drift detected: max KS 0.11 is under the warn line 0.22",
       "action": "",
+      "assumes": "Each column is the same feature in every split; one feature is compared at a time, so a change in how features vary together is not seen.",
       "metrics": {
         "max_ks_distance": 0.11476190476190476,
         "worst_feature_index": 10.0,
         "mean_ks_distance": 0.06918154761904763,
+        "frac_features_shifted": 0.0,
         "warn_ks": 0.21817225295477935,
         "fail_ks": 0.4363445059095587
       },
-      "details": "- train vs X_val: max KS 0.114 at feature 11\n- train vs X_test: max KS 0.115 at feature 10"
+      "details": "- train vs X_val: max KS 0.114 at feature 11; 0% of features above the single-feature line 0.175\n- train vs X_test: max KS 0.115 at feature 10; 0% of features above the single-feature line 0.175\nThe warn line 0.218 is the KS critical value corrected for 64 feature(s) and these sample sizes."
     },
     {
       "name": "error.pointwise",
       "status": "pass",
       "summary": "RMSE 0.001574, skill 0.99",
       "action": "",
+      "assumes": "The skill baseline predicts the training mean of each output, and a channel's error pools all of its values.",
       "metrics": {
-        "rmse": 0.0015744893645081306,
-        "mae": 0.0010791260150393733,
-        "max_abs_error": 0.01603766736821131,
-        "r2": 0.9999577224986346,
-        "skill_vs_mean_baseline": 0.993503338999997,
+        "rmse": 0.0015744936039069812,
+        "mae": 0.0010791307679615867,
+        "max_abs_error": 0.01603767979605935,
+        "r2": 0.9999577222709652,
+        "skill_vs_mean_baseline": 0.9935033215073814,
         "warn_skill": 0.5
       },
       "details": ""
@@ -92,19 +112,20 @@
       "status": "pass",
       "summary": "mean field error 0.6%, skill 0.99",
       "action": "",
+      "assumes": "The output is a field on a uniform periodic grid for the wavenumber bands; percent error is relative to each sample's mean magnitude.",
       "metrics": {
-        "field_rmse": 0.0015744893645081306,
-        "mean_abs_percent_error": 0.6447943380306992,
-        "max_abs_percent_error": 4.757828430435001,
+        "field_rmse": 0.0015744936039069812,
+        "mean_abs_percent_error": 0.6447966032865907,
+        "max_abs_percent_error": 4.757835363000444,
         "worst_sample_index": 107.0,
-        "skill_vs_mean_field": 0.993503338999997,
+        "skill_vs_mean_field": 0.9935033215073814,
         "warn_pct": 5.0,
         "fail_pct": 20.0,
         "warn_high_band": 0.5,
         "min_band_share": 0.0001,
-        "spectral_rel_error_low": 0.0046005527591110205,
-        "spectral_rel_error_mid": 9.341451341220353,
-        "spectral_rel_error_high": 25549.79013305889,
+        "spectral_rel_error_low": 0.004600575602654525,
+        "spectral_rel_error_mid": 9.341453625876413,
+        "spectral_rel_error_high": 25549.806138317945,
         "spectral_energy_share_low": 0.9999998654333861,
         "spectral_energy_share_mid": 1.345665996328869e-07,
         "spectral_energy_share_high": 1.435338539206668e-14
@@ -116,11 +137,12 @@
       "status": "pass",
       "summary": "error is spread evenly across the inputs (worst bin 1.5x the rest, overall RMSE 0.00157)",
       "action": "",
+      "assumes": "Error is binned along one input feature (or one input summary) at a time, so error that depends on a combination of features can be missed.",
       "metrics": {
-        "overall_rmse": 0.0015744893645081306,
-        "worst_bin_rmse": 0.0021677585914413153,
-        "rest_rmse": 0.0014551959571719112,
-        "worst_ratio": 1.489667821544961,
+        "overall_rmse": 0.0015744936039069812,
+        "worst_bin_rmse": 0.0021677638267610746,
+        "rest_rmse": 0.0014552000212302231,
+        "worst_ratio": 1.4896672588888855,
         "worst_feature_index": 5.0,
         "worst_bin_low": -0.36191142985778946,
         "worst_bin_high": -0.16418184184173606,
@@ -133,8 +155,9 @@
     {
       "name": "calibration.coverage",
       "status": "warn",
-      "summary": "coverage gap 0.09 above the warn tolerance, intervals too wide",
-      "action": "Shrink the predictive std, or calibrate it on validation residuals; the intervals are wider than the errors need.",
+      "summary": "coverage gap 0.09 above the warn tolerance, intervals too wide at 1 sigma but too narrow in the tails (2.2% beyond 3 sigma)",
+      "action": "The errors are heavier-tailed than a Gaussian, so rescaling the std cannot fix both; calibrate the intervals per quantile on validation residuals (conformal prediction) instead.",
+      "assumes": "The predicted std describes a Gaussian interval around the mean, and every output value counts equally.",
       "metrics": {
         "empirical_coverage_1sigma": 0.775,
         "empirical_coverage_2sigma": 0.9382291666666667,
@@ -143,16 +166,18 @@
         "nominal_coverage_2sigma": 0.9544997361036416,
         "nominal_coverage_3sigma": 0.9973002039367398,
         "max_abs_coverage_deviation": 0.09231050786291417,
+        "fraction_beyond_3sigma": 0.021979166666666668,
         "warn_tol": 0.07,
         "fail_tol": 0.15
       },
-      "details": ""
+      "details": "2.20% of values fall beyond 3 sigma, against 0.27% for a Gaussian."
     },
     {
       "name": "constraints.physical",
       "status": "skip",
       "summary": "skipped: need metadata['constraints'] and predictions (predict with X_test, or y_pred)",
       "action": "",
+      "assumes": "",
       "metrics": {},
       "details": ""
     },
@@ -161,13 +186,14 @@
       "status": "pass",
       "summary": "predict is repeatable and independent of the batch size",
       "action": "",
+      "assumes": "Repeat calls in this process stand in for repeat runs; differences across machines or library versions are not seen.",
       "metrics": {
         "atol": 0.0001,
         "rtol": 0.001,
         "repeat_fraction_mismatched": 0.0,
         "repeat_max_abs_difference": 0.0,
         "batch_fraction_mismatched": 0.0,
-        "batch_max_abs_difference": 5.922033002869753e-08
+        "batch_max_abs_difference": 0.0
       },
       "details": ""
     },
@@ -176,6 +202,7 @@
       "status": "pass",
       "summary": "exported model matches in-memory model (max abs diff 0)",
       "action": "",
+      "assumes": "The exported callable takes the same raw inputs as predict and applies its own preprocessing.",
       "metrics": {
         "max_abs_difference": 0.0,
         "max_rel_difference": 0.0,
@@ -188,16 +215,18 @@
     {
       "name": "speed.inference",
       "status": "pass",
-      "summary": "within budget: 4455 samples/s, 0.000224s/sample",
+      "summary": "within budget: 1.18e+04 samples/s in batches of 150, 0.000268 s for one input",
       "action": "",
+      "assumes": "Timings hold for this machine, this load, and these batch sizes only.",
       "metrics": {
-        "median_batch_seconds": 0.033666874980553985,
-        "throughput_samples_per_s": 4455.417976472129,
-        "latency_per_sample_s": 0.00022444583320369322,
+        "median_batch_seconds": 0.012716666999040172,
+        "throughput_samples_per_s": 11795.543597337391,
+        "batch_seconds_per_sample": 8.477777999360114e-05,
+        "latency_single_s": 0.00026775000151246786,
         "n_samples": 150.0,
         "min_throughput": 100.0
       },
-      "details": ""
+      "details": "Timed on arm64, Darwin, Python 3.12.14: median of 3 call(s) after 1 warmup call(s), each on all 150 rows and on one row."
     }
   ]
 }

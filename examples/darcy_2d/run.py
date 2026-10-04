@@ -187,6 +187,7 @@ def main():
 
     metadata = {
         "normalization": {"mean": x_mu, "std": x_sd},
+        "target_normalization": {"mean": y_mu, "std": y_sd},
         "predicted_std": predicted_std,
         # The solution of -div(a grad u) = 1 with u = 0 on the boundary is positive.
         "constraints": [{"type": "positivity", "name": "pressure_nonneg", "tol": 1e-4}],
@@ -206,9 +207,11 @@ def main():
     report.to_markdown(str(HERE / "report.md"), title=title)
     report.to_html(str(HERE / "report.html"), title=title)
     report.to_json(str(HERE / "report.json"))
-    # The worst-sample field panel also serves as the README figure.
+    # The worst sample's true, predicted, and percent-error maps are the README figures.
     field = next(r for r in report.results if r.name == "error.field")
-    field.figures[0].savefig(HERE.parent.parent / "docs" / "figures" / "darcy.png", dpi=150)
+    figures_dir = HERE.parent.parent / "docs" / "figures"
+    for fig, part in zip(field.figures[:3], ("true", "predicted", "error"), strict=True):
+        fig.savefig(figures_dir / f"darcy_{part}.png", dpi=150)
     print(f"Darcy: overall {report.summary().value.upper()} "
           f"over {len(report.results)} checks. Wrote report.md, report.html, report.json.")
 

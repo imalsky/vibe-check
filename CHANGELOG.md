@@ -8,9 +8,12 @@ While the major version is 0 the public API may change.
 First functional release.
 
 - Core types: `Status`, `CheckResult` (with a one-sentence `action` on every
-  WARN and FAIL), `Report` (`to_markdown`, `to_html` with embedded figures,
-  `to_json`, a provenance `run` block, `summary()` and `failed` for CI
-  gating), and the `check` orchestrator. `predict` is called once on
+  WARN and FAIL, and an `assumes` sentence on every result that ran),
+  `Report` (`to_markdown`, `to_html` with embedded figures, `to_json`, a
+  provenance `run` block with the Python version and platform, `summary()`,
+  `counts()`, and `failed` for CI gating), and the `check` orchestrator.
+  Every format prints how many checks ran beside the overall status, since
+  SKIP ranks below PASS. `predict` is called once on
   `X_test` and shared by the checks; it may return torch or jax arrays, or a
   `(mean, std)` pair. Saved predictions can be passed as `y_pred` instead of
   `predict`, and `skip` leaves out checks by name. A check that raises is
@@ -23,9 +26,18 @@ First functional release.
   `speed.inference`. Each returns SKIP when its inputs are missing and reads
   its thresholds from `metadata`.
   The distribution checks scale their default thresholds with sample size
-  and feature count; coverage switches to nearest-neighbour distances when
-  features outnumber training rows, as for spatial fields. Normalization
-  statistics may be per feature or per channel. `error.field` reports the
+  and feature count: coverage estimates the iid out-of-envelope rate from
+  the training rows (leave-one-out) and switches to nearest-neighbour
+  distances when that rate is above 10%, as for spatial fields; drift skips
+  comparisons too small to detect anything and warns when most features
+  shift at once. Normalization statistics may be per feature or per channel,
+  for the input scaler and, through `target_normalization`, the target
+  scaler; the verdict uses the worst entry. `error.pointwise` judges skill
+  per output channel. `calibration.coverage` rejects a negative or
+  non-finite std and warns when the tails beyond 3 sigma miss far more
+  often than a Gaussian's. `constraints.physical` counts NaN outputs as
+  violations and raises on an unknown constraint type. `speed.inference`
+  budgets single-input latency separately from batch throughput. `error.field` reports the
   error in three wavenumber bands on outputs with two or more trailing axes
   (a `(n, L)` output is a field only when `is_field` says so);
   `error.by_input` finds the region of input space where the error
@@ -33,7 +45,10 @@ First functional release.
   accepts a std computed with ddof 0 or 1.
 - Reports name the physical variables when `feature_names` and `output_names`
   are given, list the features that extrapolate and the ten worst channels of
-  a wide output, and order their sections worst first.
+  a wide output, and order their sections worst first. Figures follow one
+  set of conventions (square panels, Okabe-Ito colours, labelled axes and
+  colorbars, no titles), and coverage draws a map of the test points over
+  the training data.
 - Four examples with committed reports: Robertson stiff kinetics, the Lorenz
   system, a Fourier neural operator on 1-D Burgers, and a 2-D Fourier neural
   operator on Darcy flow.

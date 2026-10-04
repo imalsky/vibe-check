@@ -3,7 +3,7 @@
 Integrates the three-species Robertson system, trains an MLP to map a state
 plus log step size to the next state, and runs vibe-check on it. Exercises the
 normalization, constraint (positivity, mass conservation), export, and speed
-checks. Writes report.md and report.html next to this file.
+checks. Writes report.md, report.html, and report.json next to this file.
 
     python examples/robertson/run.py
 """
@@ -107,6 +107,7 @@ def main():
 
     metadata = {
         "normalization": {"mean": x_mu, "std": x_sd},
+        "target_normalization": {"mean": y_mu, "std": y_sd},
         "feature_names": ["y1", "y2", "y3", "log10 dt"],
         "output_names": ["y1", "y2", "y3"],
         "constraints": [
