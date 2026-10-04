@@ -34,8 +34,12 @@ models/
 *.h5
 *.npz
 outputs/
-reports/*.html
 *.log
+# What examples/quickstart.py writes when run from the repository root.
+/report.md
+/report.html
+/report.json
+/quickstart.png
 
 # --- OS / editor ---
 .DS_Store

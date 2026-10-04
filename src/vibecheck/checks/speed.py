@@ -81,7 +81,7 @@ def inference(**context: Any) -> CheckResult:
         metrics["min_throughput"] = float(min_throughput)
     if max_latency is not None:
         metrics["max_latency_s"] = float(max_latency)
-    measured = f"{throughput:.0f} samples/s in batches of {n}, {single_t:.3g} s for one input"
+    measured = f"{throughput:.3g} samples/s in batches of {n}, {single_t:.3g} s for one input"
     if min_throughput is None and max_latency is None:
         return CheckResult(
             name=name,
@@ -94,7 +94,7 @@ def inference(**context: Any) -> CheckResult:
     failures = []
     if min_throughput is not None and throughput < float(min_throughput):
         failures.append(
-            f"throughput {throughput:.0f} < required {float(min_throughput):.0f} samples/s"
+            f"throughput {throughput:.3g} < required {float(min_throughput):.3g} samples/s"
         )
     if max_latency is not None and single_t > float(max_latency):
         failures.append(
