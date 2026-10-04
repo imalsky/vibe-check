@@ -20,8 +20,8 @@ def physical(**context: Any) -> CheckResult:
     - ``bounds``: ``low`` <= values <= ``high``.
     - ``sum`` / ``conservation``: values sum to ``value`` (default 1.0) along
       ``axis`` (default last), e.g. mass fractions.
-    - ``monotonic``: values are non-decreasing (``increasing=True``, default) or
-      non-increasing along ``axis``.
+    - ``monotonic`` / ``monotonicity``: values are non-decreasing
+      (``increasing=True``, default) or non-increasing along ``axis``.
     - ``symmetry``: values equal their reverse along ``axis``.
 
     Every type accepts an absolute ``tol`` (default 1e-6, or 1e-3 for ``sum``,
@@ -29,11 +29,15 @@ def physical(**context: Any) -> CheckResult:
     ``channels`` list (with ``channel_axis``, default last) to restrict which
     outputs it applies to, and a ``name`` for the report. Per-constraint
     violation fractions are reported as
-    ``constraint_<name>_violation_fraction``. The verdict is on the worst
+    ``constraint_<name>_violation_fraction`` and the tolerance used as
+    ``constraint_<name>_tol``. A NaN or inf output counts as a violation of
+    every constraint that covers it. The verdict is on the worst
     per-constraint violation fraction: above ``fail_frac`` (default 0.01,
     under ``metadata['constraints_config']``) -> FAIL, any smaller violation ->
-    WARN, none -> PASS. Needs ``predict``, ``X_test``, and at least one
-    evaluable constraint; SKIPs otherwise.
+    WARN, none -> PASS. An unknown ``type`` raises ``ValueError``, which the
+    orchestrator records as ERROR, so a misspelled constraint is never
+    reported as satisfied. Needs ``metadata['constraints']`` and predictions;
+    SKIPs otherwise.
     """
     name = "constraints.physical"
     metadata = context.get("metadata") or {}
@@ -49,32 +53,36 @@ def physical(**context: Any) -> CheckResult:
             "need metadata['constraints'] and predictions (predict with X_test, or y_pred)",
         )
 
+    unknown = sorted({str(spec.get("type")) for spec in specs} - set(_TYPES))
+    if unknown:
+        raise ValueError(
+            f"unknown constraint type(s) {', '.join(unknown)}; "
+            f"the types are {', '.join(sorted(_TYPES))}"
+        )
+
     metrics: dict[str, float] = {}
     detail_lines = []
     worst_frac = 0.0
-    evaluated = 0
+    n_nonfinite = int(np.sum(~np.isfinite(y_hat)))
     for i, spec in enumerate(specs):
-        label = spec.get("name") or f"{spec.get('type', 'constraint')}_{i}"
-        result = _eval_constraint(y_hat, spec)
-        if result is None:
-            detail_lines.append(
-                f"- {label}: unknown constraint type '{spec.get('type')}' (skipped)"
-            )
-            continue
-        evaluated += 1
-        n_viol, n_total, max_mag = result
+        label = spec.get("name") or f"{spec['type']}_{i}"
+        tol = _tolerance(spec)
+        n_viol, n_total, max_mag = _eval_constraint(y_hat, spec, tol)
         frac = n_viol / n_total if n_total else 0.0
         worst_frac = max(worst_frac, frac)
         metrics[f"constraint_{label}_violation_fraction"] = frac
+        metrics[f"constraint_{label}_tol"] = tol
         detail_lines.append(
-            f"- {label}: {n_viol}/{n_total} violations "
+            f"- {label}: {n_viol}/{n_total} violations beyond tolerance {tol:g} "
             f"(fraction {frac:.3g}, max magnitude {max_mag:.3g})"
         )
-
-    if evaluated == 0:
-        return skip(name, "no evaluable constraints were provided")
+    if n_nonfinite:
+        detail_lines.append(
+            f"{n_nonfinite} output value(s) are NaN or inf; each counts as a violation."
+        )
 
     metrics["max_violation_fraction"] = worst_frac
+    metrics["fail_frac"] = fail_frac
     details = "\n".join(detail_lines)
 
     action = (
@@ -109,44 +117,45 @@ def _select(y: np.ndarray, spec: dict) -> np.ndarray:
     return np.take(y, np.asarray(channels), axis=int(spec.get("channel_axis", -1)))
 
 
-def _eval_constraint(y: np.ndarray, spec: dict):
-    """Return ``(n_violations, n_total, max_magnitude)`` or None if unknown."""
-    ctype = spec.get("type")
-    tol = float(spec.get("tol", 1e-3 if ctype in ("sum", "conservation") else 1e-6))
+# Each constraint type and its aliases.
+_TYPES = (
+    "positivity", "nonnegative", "bounds", "sum", "conservation",
+    "monotonic", "monotonicity", "symmetry",
+)
 
+
+def _tolerance(spec: dict) -> float:
+    """The absolute tolerance of a constraint: ``spec['tol']``, else the type's default."""
+    default = 1e-3 if spec["type"] in ("sum", "conservation") else 1e-6
+    return float(spec.get("tol", default))
+
+
+def _eval_constraint(y: np.ndarray, spec: dict, tol: float) -> tuple[int, int, float]:
+    """Return ``(n_violations, n_total, max_magnitude)`` for one known constraint.
+
+    Each branch computes how far every value is from satisfying the constraint
+    (0 when it does). A value counts as satisfied only when that excess is
+    finite and within ``tol``, so NaN and inf outputs count as violations.
+    """
+    ctype = spec["type"]
+    vals = _select(y, spec)
+    axis = int(spec.get("axis", -1))
     if ctype in ("positivity", "nonnegative"):
-        vals = _select(y, spec)
-        magnitude = np.clip(-vals, 0.0, None)
-        return int(np.sum(vals < -tol)), int(vals.size), _max0(magnitude)
-
-    if ctype == "bounds":
-        vals = _select(y, spec)
+        excess = -vals
+    elif ctype == "bounds":
         low = float(spec.get("low", -np.inf))
         high = float(spec.get("high", np.inf))
-        excess = np.clip(np.maximum(low - vals, vals - high), 0.0, None)
-        return int(np.sum(excess > tol)), int(vals.size), _max0(excess)
-
-    if ctype in ("sum", "conservation"):
-        axis = int(spec.get("axis", -1))
-        value = float(spec.get("value", 1.0))
-        residual = np.abs(_select(y, spec).sum(axis=axis) - value)
-        return int(np.sum(residual > tol)), int(residual.size), _max0(residual)
-
-    if ctype in ("monotonic", "monotonicity"):
-        axis = int(spec.get("axis", -1))
-        increasing = bool(spec.get("increasing", True))
-        diffs = np.diff(_select(y, spec), axis=axis)
-        signed = -diffs if increasing else diffs
-        magnitude = np.clip(signed, 0.0, None)
-        return int(np.sum(signed > tol)), int(diffs.size), _max0(magnitude)
-
-    if ctype == "symmetry":
-        axis = int(spec.get("axis", -1))
-        vals = _select(y, spec)
-        diff = np.abs(vals - np.flip(vals, axis=axis))
-        return int(np.sum(diff > tol)), int(vals.size), _max0(diff)
-
-    return None
+        excess = np.maximum(low - vals, vals - high)
+    elif ctype in ("sum", "conservation"):
+        excess = np.abs(vals.sum(axis=axis) - float(spec.get("value", 1.0)))
+    elif ctype in ("monotonic", "monotonicity"):
+        diffs = np.diff(vals, axis=axis)
+        excess = -diffs if bool(spec.get("increasing", True)) else diffs
+    else:  # symmetry
+        excess = np.abs(vals - np.flip(vals, axis=axis))
+    satisfied = np.isfinite(excess) & (excess <= tol)
+    magnitude = np.where(np.isfinite(excess), np.clip(excess, 0.0, None), np.inf)
+    return int(np.sum(~satisfied)), int(excess.size), _max0(magnitude)
 
 
 def _max0(a: np.ndarray) -> float:

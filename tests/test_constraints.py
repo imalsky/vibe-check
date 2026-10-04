@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 import vibecheck as vc
 from vibecheck.checks import constraints
@@ -135,13 +136,46 @@ def test_constraints_skip_without_specs():
     assert result.status is vc.Status.SKIP
 
 
-def test_unknown_constraint_type_skips():
-    result = constraints.physical(
-        X_test=np.zeros((10, 1)),
-        predict=_const_predict(np.zeros((10, 1))),
-        metadata={"constraints": [{"type": "not_a_real_constraint"}]},
+def test_unknown_constraint_type_raises_and_the_report_records_error():
+    # A misspelled type next to a satisfied one used to report "all declared
+    # physical constraints satisfied".
+    specs = [{"type": "positivity"}, {"type": "positivty"}]
+    with pytest.raises(ValueError, match="positivty"):
+        constraints.physical(
+            X_test=np.zeros((10, 1)), predict=_const_predict(np.ones((10, 1))),
+            metadata={"constraints": specs},
+        )
+    report = vc.check(
+        _const_predict(np.ones((10, 1))), X_test=np.zeros((10, 1)),
+        metadata={"constraints": specs},
     )
-    assert result.status is vc.Status.SKIP
+    result = next(r for r in report.results if r.name == "constraints.physical")
+    assert result.status is vc.Status.ERROR
+    assert report.failed
+
+
+def test_nan_outputs_violate_every_constraint():
+    # NaN compares False with everything, so all-NaN outputs used to PASS.
+    types = ("positivity", "bounds", "sum", "monotonic", "symmetry")
+    result = constraints.physical(
+        X_test=np.zeros((10, 1)), predict=_const_predict(np.full((10, 3), np.nan)),
+        metadata={"constraints": [{"type": t, "low": 0.0, "high": 1.0} for t in types]},
+    )
+    assert result.status is vc.Status.FAIL
+    for i, spec_type in enumerate(types):
+        assert result.metrics[f"constraint_{spec_type}_{i}_violation_fraction"] == 1.0
+    assert "NaN or inf" in result.details
+
+
+def test_constraint_tolerances_are_recorded():
+    y = np.abs(np.random.default_rng(0).normal(size=(10, 3)))
+    result = constraints.physical(
+        X_test=np.zeros((10, 1)), predict=_const_predict(y),
+        metadata={"constraints": [{"type": "positivity", "name": "pos", "tol": 1e-4}]},
+    )
+    assert result.metrics["constraint_pos_tol"] == 1e-4
+    assert result.metrics["fail_frac"] == 0.01
+    assert "tolerance 0.0001" in result.details
 
 
 def test_sum_default_tolerance_allows_learned_rounding():
