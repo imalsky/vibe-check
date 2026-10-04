@@ -347,6 +347,7 @@ _REGISTERED_CHECKS: list[Callable[..., CheckResult]] = []
 # array, list, callable, or flag). Keep in sync with docs/VALIDATION_CONTRACT.md.
 _METADATA_KEYS: dict[str, set[str] | None] = {
     "normalization": {"mean", "std", "rtol"},
+    "target_normalization": {"mean", "std", "rtol"},
     "split_overlap": {"atol", "max_rows"},
     "coverage": {"warn_frac", "fail_frac", "margin", "max_rows"},
     "drift": {"warn_ks", "fail_ks"},
@@ -422,8 +423,10 @@ def check(
     e.g. ``["speed.inference"]``. Unrecognized top-level ``metadata`` keys
     trigger a ``UserWarning``. The keys, and the check that reads each:
 
-    - ``normalization``: ``{"mean", "std", "rtol"}``, the scaler statistics
-      you applied, per feature or per channel (leakage.normalization)
+    - ``normalization``: ``{"mean", "std", "rtol"}``, the input scaler
+      statistics you applied, per feature or per channel, and
+      ``target_normalization``: the same for the target scaler
+      (leakage.normalization)
     - ``split_overlap``: ``{"atol", "max_rows"}`` (leakage.split_overlap)
     - ``coverage``: ``{"warn_frac", "fail_frac", "margin", "max_rows"}``
       (distribution.coverage)

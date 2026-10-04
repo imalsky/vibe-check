@@ -105,6 +105,7 @@ what it needs returns `SKIP`. Checks record the thresholds they used in
 | key                          | used by                 | meaning                                                           |
 |------------------------------|-------------------------|-------------------------------------------------------------------|
 | `normalization`              | `leakage.normalization` | `{"mean", "std"}` (optional `rtol`): the scaler stats you applied, per feature or per channel |
+| `target_normalization`       | `leakage.normalization` | the same, for the scaler applied to the targets                   |
 | `split_overlap`              | `leakage.split_overlap` | `{"atol", "max_rows"}`: near-duplicate threshold and subsample cap|
 | `coverage`                   | `distribution.coverage` | `{"warn_frac", "fail_frac", "margin", "max_rows"}`                |
 | `drift`                      | `distribution.drift`    | `{"warn_ks", "fail_ks"}`                                          |

@@ -218,3 +218,101 @@ def test_normalization_accepts_channel_statistics_with_placeholder_axes():
         X_train=x_train, X_test=x_test, metadata={"normalization": stats(x_all)}
     )
     assert result_full.status is vc.Status.FAIL
+
+
+def test_normalization_catches_a_leak_in_one_feature_of_many():
+    # One of 50 features was scaled with full-data statistics. Averaged over the
+    # features, the gap fell under rtol and the check passed; the worst entry does not.
+    rng = np.random.default_rng(10)
+    x_train = rng.normal(size=(2000, 50))
+    x_test = rng.normal(size=(2000, 50))
+    x_test[:, 7] += 0.05
+    mean, std = x_train.mean(axis=0), x_train.std(axis=0)
+    x_all = np.concatenate([x_train, x_test])
+    mean[7], std[7] = x_all[:, 7].mean(), x_all[:, 7].std()
+    result = leakage.normalization(
+        X_train=x_train, X_test=x_test,
+        metadata={"normalization": {"mean": mean, "std": std}},
+    )
+    assert result.status is not vc.Status.PASS
+    assert "entry 7 of 50" in result.details
+
+
+def test_normalization_checks_the_target_scaler():
+    x_train, x_test = _split()
+    rng = np.random.default_rng(11)
+    y_train, y_test = rng.normal(size=(200, 2)), rng.normal(3.0, 1.0, size=(200, 2))
+    y_all = np.concatenate([y_train, y_test])
+    x_norm = {"mean": x_train.mean(axis=0), "std": x_train.std(axis=0)}
+    leaky = leakage.normalization(
+        X_train=x_train, X_test=x_test, y_train=y_train, y_test=y_test,
+        metadata={
+            "normalization": x_norm,
+            "target_normalization": {"mean": y_all.mean(axis=0), "std": y_all.std(axis=0)},
+        },
+    )
+    assert leaky.status is vc.Status.FAIL
+    assert leaky.summary.startswith("target normalization statistics match full-data")
+    clean = leakage.normalization(
+        X_train=x_train, X_test=x_test, y_train=y_train, y_test=y_test,
+        metadata={
+            "normalization": x_norm,
+            "target_normalization": {"mean": y_train.mean(axis=0), "std": y_train.std(axis=0)},
+        },
+    )
+    assert clean.status is vc.Status.PASS
+    assert clean.summary.startswith("input and target normalization")
+    assert "target_rel_distance_to_train_stats" in clean.metrics
+
+
+def test_normalization_target_scaler_alone_needs_y_train():
+    x_train, x_test = _split()
+    result = leakage.normalization(
+        X_train=x_train, X_test=x_test, y_test=np.zeros((200, 1)),
+        metadata={"target_normalization": {"mean": [0.0], "std": [1.0]}},
+    )
+    assert result.status is vc.Status.SKIP
+    assert "y_train" in result.summary
+
+
+def test_normalization_catches_a_leak_through_a_small_test_split():
+    # 20 test rows against 5000 train rows move the statistics by less than
+    # rtol, but the provided ones still sit closer to the full data.
+    rng = np.random.default_rng(12)
+    x_train = rng.normal(size=(5000, 3))
+    x_test = rng.normal(0.2, 1.0, size=(20, 3))
+    x_all = np.concatenate([x_train, x_test])
+    result = leakage.normalization(
+        X_train=x_train, X_test=x_test,
+        metadata={"normalization": {"mean": x_all.mean(axis=0), "std": x_all.std(axis=0)}},
+    )
+    assert result.metrics["rel_distance_to_train_stats"] <= result.metrics["rtol"]
+    assert result.status is vc.Status.FAIL
+
+
+def test_normalization_judges_features_in_small_units():
+    # Values near 1e-15: an absolute 1e-12 cutoff on the std used to drop every
+    # feature, so a full-data scaler matched "neither" instead of failing.
+    x_train, x_test = _split()
+    x_train, x_test = 1e-15 * x_train, 1e-15 * x_test
+    x_all = np.concatenate([x_train, x_test])
+    result = leakage.normalization(
+        X_train=x_train, X_test=x_test,
+        metadata={"normalization": {"mean": x_all.mean(axis=0), "std": x_all.std(axis=0)}},
+    )
+    assert result.status is vc.Status.FAIL
+
+
+def test_split_overlap_counts_exact_duplicates_outside_the_subsample():
+    # The near-duplicate search sees 100 rows per split; the exact count sees all 5000.
+    rng = np.random.default_rng(13)
+    x_train = rng.normal(size=(5000, 4))
+    x_test = rng.normal(size=(5000, 4))
+    x_test[[10, 2000, 4999]] = x_train[[4000, 5, 77]]
+    result = leakage.split_overlap(
+        X_train=x_train, X_test=x_test, metadata={"split_overlap": {"max_rows": 100}}
+    )
+    assert result.status is vc.Status.FAIL
+    assert result.metrics["exact_duplicate_rows"] == 3
+    assert result.metrics["min_standardized_distance"] == 0.0
+    assert "counted on every row" in result.details

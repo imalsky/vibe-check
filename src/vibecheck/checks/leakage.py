@@ -6,124 +6,198 @@ from typing import Any
 
 import numpy as np
 
-from .._utils import as_2d, get_array, nn_distances, skip
+from .._utils import (
+    as_2d,
+    get_array,
+    nn_distances,
+    skip,
+    standardizer,
+    subsample_rows,
+    varies,
+)
 from ..core import CheckResult, Status
 
 
 def normalization(**context: Any) -> CheckResult:
     """Detect normalization statistics that were not fit on train-only data.
 
-    The user passes the per-feature statistics they applied via
-    ``metadata['normalization'] = {'mean': ..., 'std': ...}``. The check
-    recomputes the train-only statistics and the full-data statistics (train
-    plus any validation/test split) and reports which the provided statistics
-    match:
+    The user passes the statistics they applied: the input scaler via
+    ``metadata['normalization'] = {'mean': ..., 'std': ...}`` and, when the
+    targets are scaled too, the target scaler via
+    ``metadata['target_normalization']`` in the same form. For each, the
+    check recomputes the train-only statistics and the full-data statistics
+    (train plus any validation/test split) and reports which the provided
+    statistics match:
 
+    - match the full-data statistics more closely than the train-only ones
+      -> FAIL (the scaler saw held-out data);
     - match the train-only statistics -> PASS;
-    - match the full-data statistics instead -> FAIL (the scaler saw held-out data);
     - match neither -> WARN.
 
-    The provided statistics may be per feature (one entry per input column,
-    or the per-sample shape) or per channel: any shape that broadcasts
-    against one sample, e.g. ``(C,)`` or ``(C, 1, 1)`` for inputs of shape
-    ``(n, C, H, W)``. The reference statistics are then computed over the
-    same axes. Features whose reference std is zero are left out of the
-    comparison. SKIPs when the statistics or the training split are missing,
-    when the statistics do not fit the inputs, or when there is no held-out
-    split to compare against. The mean gap is scaled by the reference
+    The verdict is the worse of the two scalers. Statistics may be per
+    feature (one entry per input column, or the per-sample shape) or per
+    channel: any shape that broadcasts against one sample, e.g. ``(C,)`` or
+    ``(C, 1, 1)`` for inputs of shape ``(n, C, H, W)``. The reference
+    statistics are then computed over the same axes.
+
+    For each entry of the statistics, the mean gap is scaled by the reference
     standard deviation and the std gap is relative to the reference std; the
-    provided statistics count as a match when the combined distance is under
-    ``metadata['normalization']['rtol']`` (default ``1e-3``). A std computed
-    with ddof 0 or 1 both count.
+    entry's distance is the average of the two. The distance of a scaler is
+    the largest over its entries, so a leak in one feature is not averaged
+    away by many clean ones, and the details name that entry. Entries whose
+    reference std is within rounding of zero (relative to the mean) are left
+    out. The provided statistics count as a match when the distance is under
+    ``rtol`` (default ``1e-3``, under each scaler's metadata key). A std
+    computed with ddof 0 or 1 both count.
+
+    SKIPs when no statistics are given, when ``X_train`` (or ``y_train``, for
+    the targets) is missing, when the statistics do not fit the arrays, when
+    every entry is constant, or when there is no held-out split to compare
+    against.
     """
     name = "leakage.normalization"
     metadata = context.get("metadata") or {}
-    norm = metadata.get("normalization")
-    if not isinstance(norm, dict) or "mean" not in norm or "std" not in norm:
-        return skip(name, "no metadata['normalization'] with 'mean' and 'std'")
-
-    x_train = get_array(context, "X_train")
-    if x_train is None:
-        return skip(name, "no X_train to recompute train-only statistics")
-
-    held_out = [
-        get_array(context, key) for key in ("X_val", "X_test") if context.get(key) is not None
+    scalers = [
+        ("input", "normalization", "X", "feature_names"),
+        ("target", "target_normalization", "y", "output_names"),
     ]
-    if not held_out:
-        return skip(name, "no validation/test split to compare against")
-    if x_train.ndim == 1:
-        x_train = x_train.reshape(-1, 1)
-        held_out = [h.reshape(-1, 1) for h in held_out]
-    if any(h.shape[1:] != x_train.shape[1:] for h in held_out):
-        return skip(name, "splits have differing per-sample shapes")
-    x_all = np.concatenate([x_train, *held_out], axis=0)
+    given = [s for s in scalers if isinstance(metadata.get(s[1]), dict)]
+    if not given:
+        return skip(name, "no metadata['normalization'] or ['target_normalization']")
 
-    mean_provided = np.asarray(norm["mean"], dtype=float)
-    std_provided = np.asarray(norm["std"], dtype=float)
-    axes = _stat_axes(mean_provided.shape, x_train.shape[1:])
-    if axes is None or axes != _stat_axes(std_provided.shape, x_train.shape[1:]):
-        return skip(
-            name,
-            f"provided statistics of shape {mean_provided.shape} do not fit inputs "
-            f"with per-sample shape {x_train.shape[1:]}",
-        )
-
-    rtol = float(norm.get("rtol", 1e-3))
-    mean_provided, std_provided = mean_provided.ravel(), std_provided.ravel()
-
-    def distance(x):
-        # The std may have been computed with ddof 0 (numpy, sklearn) or 1 (torch, pandas).
-        return min(
-            _stat_distance(
-                mean_provided, std_provided,
-                x.mean(axis=axes).ravel(), x.std(axis=axes, ddof=ddof).ravel(),
+    outcomes, skipped, metrics, detail_lines = [], [], {}, []
+    for kind, key, prefix, names_key in given:
+        outcome = _judge_scaler(context, metadata[key], prefix, names_key)
+        if isinstance(outcome, str):
+            skipped.append(f"{kind} scaler: {outcome}")
+            continue
+        status, d_train, d_full, rtol, worst = outcome
+        metric_prefix = "" if kind == "input" else "target_"
+        metrics[f"{metric_prefix}rel_distance_to_train_stats"] = d_train
+        metrics[f"{metric_prefix}rel_distance_to_full_stats"] = d_full
+        metrics[f"{metric_prefix}rtol"] = rtol
+        outcomes.append((kind, status))
+        if status is not Status.PASS:
+            detail_lines.append(
+                f"- {kind} scaler: largest gap to the train-only statistics at {worst} "
+                f"(distance {d_train:.3g}; to the full-data statistics {d_full:.3g})"
             )
-            for ddof in (0, 1)
-        )
+    detail_lines += [f"- {line} (skipped)" for line in skipped]
+    if not outcomes:
+        return skip(name, "; ".join(skipped))
+    details = "\n".join(detail_lines)
 
-    d_train, d_full = distance(x_train), distance(x_all)
-    metrics = {
-        "rel_distance_to_train_stats": d_train,
-        "rel_distance_to_full_stats": d_full,
-        "rtol": rtol,
-    }
-
-    if d_train <= rtol:
-        return CheckResult(
-            name=name,
-            status=Status.PASS,
-            summary="normalization statistics match the train-only statistics",
-            metrics=metrics,
-        )
-    if d_full <= rtol and d_full < d_train:
+    failed = [kind for kind, status in outcomes if status is Status.FAIL]
+    neither = [kind for kind, status in outcomes if status is Status.WARN]
+    checked = " and ".join(kind for kind, _ in outcomes)
+    if failed:
         return CheckResult(
             name=name,
             status=Status.FAIL,
             summary=(
-                "normalization statistics match full-data statistics, not "
-                "train-only: preprocessing leaked held-out data"
+                f"{' and '.join(failed)} normalization statistics match full-data "
+                "statistics, not train-only: preprocessing leaked held-out data"
             ),
             metrics=metrics,
-            details=(
-                "The provided mean/std match statistics computed over train plus "
-                "held-out data, not the training split alone."
+            details=details,
+            action=(
+                "Refit the scaler on the training split only, then retrain and "
+                "re-evaluate the test error."
             ),
-            action="Refit the scaler on X_train only, then re-evaluate the test error.",
+        )
+    if neither:
+        return CheckResult(
+            name=name,
+            status=Status.WARN,
+            summary=(
+                f"{' and '.join(neither)} normalization statistics match neither "
+                "train-only nor full-data statistics"
+            ),
+            metrics=metrics,
+            details=details,
+            action=(
+                "Recompute the statistics from the training split and pass those; a "
+                "scaler fit on another dataset or an earlier split will not reproduce."
+            ),
         )
     return CheckResult(
         name=name,
-        status=Status.WARN,
-        summary="normalization statistics match neither train-only nor full-data statistics",
+        status=Status.PASS,
+        summary=f"{checked} normalization statistics match the train-only statistics",
         metrics=metrics,
-        details="The provided statistics match neither the training split nor the full dataset.",
-        action=(
-            "Recompute the statistics from X_train and pass those; a scaler fit on "
-            "another dataset or an earlier split will not reproduce."
-        ),
+        details=details,
     )
 
 
 normalization.check_name = "leakage.normalization"
+
+
+def _judge_scaler(context: dict, norm: dict, prefix: str, names_key: str):
+    """Compare one scaler's statistics with the train-only and full-data statistics.
+
+    ``prefix`` is ``"X"`` for the input scaler and ``"y"`` for the target
+    scaler. Returns ``(status, d_train, d_full, rtol, worst_entry)``, or a
+    string saying why the scaler cannot be judged.
+    """
+    if "mean" not in norm or "std" not in norm:
+        return "needs 'mean' and 'std'"
+    train = get_array(context, f"{prefix}_train")
+    if train is None:
+        return f"no {prefix}_train to recompute train-only statistics"
+    held_out = [
+        get_array(context, f"{prefix}_{split}")
+        for split in ("val", "test")
+        if context.get(f"{prefix}_{split}") is not None
+    ]
+    if not held_out:
+        return f"no {prefix}_val or {prefix}_test to compare against"
+    if train.ndim == 1:
+        train = train.reshape(-1, 1)
+        held_out = [h.reshape(-1, 1) for h in held_out]
+    if any(h.shape[1:] != train.shape[1:] for h in held_out):
+        return "the splits have differing per-sample shapes"
+    full = np.concatenate([train, *held_out], axis=0)
+
+    mean_p = np.asarray(norm["mean"], dtype=float)
+    std_p = np.asarray(norm["std"], dtype=float)
+    axes = _stat_axes(mean_p.shape, train.shape[1:])
+    if axes is None or axes != _stat_axes(std_p.shape, train.shape[1:]):
+        return (
+            f"statistics of shape {mean_p.shape} do not fit per-sample shape "
+            f"{train.shape[1:]}"
+        )
+    rtol = float(norm.get("rtol", 1e-3))
+    mean_p, std_p = mean_p.ravel(), std_p.ravel()
+
+    def gaps(x):
+        # Per-entry distance, for the std computed with ddof 0 (numpy, sklearn) and
+        # with ddof 1 (torch, pandas), keeping whichever matches better overall.
+        mean_ref = x.mean(axis=axes).ravel()
+        per_ddof = [
+            _entry_distance(mean_p, std_p, mean_ref, x.std(axis=axes, ddof=ddof).ravel())
+            for ddof in (0, 1)
+        ]
+        return min(per_ddof, key=lambda d: np.nanmax(d) if np.isfinite(d).any() else np.inf)
+
+    gap_train, gap_full = gaps(train), gaps(full)
+    if not np.isfinite(gap_train).any():
+        return "every entry of the statistics is constant"
+    d_train, d_full = float(np.nanmax(gap_train)), float(np.nanmax(gap_full))
+    worst = int(np.nanargmax(gap_train))
+    labels = (context.get("metadata") or {}).get(names_key)
+    entry = (
+        str(labels[worst]) if axes == (0,) and labels is not None and len(labels) == gap_train.size
+        else f"entry {worst} of {gap_train.size}"
+    )
+    # When both are within tolerance, the closer one decides: a leak with a small
+    # held-out split moves the statistics by less than rtol but still toward the full data.
+    if d_full <= rtol and d_full < d_train:
+        status = Status.FAIL
+    elif d_train <= rtol:
+        status = Status.PASS
+    else:
+        status = Status.WARN
+    return status, d_train, d_full, rtol, entry
 
 
 def _stat_axes(stat_shape: tuple[int, ...], sample_shape: tuple[int, ...]):
@@ -150,14 +224,12 @@ def _stat_axes(stat_shape: tuple[int, ...], sample_shape: tuple[int, ...]):
     return (0,) + tuple(i + 1 for i, p in enumerate(padded) if p == 1 and sample_shape[i] != 1)
 
 
-def _stat_distance(mean_p, std_p, mean_ref, std_ref) -> float:
-    """Combined gap between provided and reference statistics over non-constant features."""
-    keep = std_ref > 1e-12
-    if not keep.any():
-        return float("nan")
-    mean_gap = np.abs(mean_p[keep] - mean_ref[keep]) / std_ref[keep]
-    std_gap = np.abs(std_p[keep] - std_ref[keep]) / std_ref[keep]
-    return 0.5 * float(mean_gap.mean() + std_gap.mean())
+def _entry_distance(mean_p, std_p, mean_ref, std_ref) -> np.ndarray:
+    """Distance of each provided entry from the reference; NaN where the reference is constant."""
+    keep = varies(std_ref, mean_ref)
+    safe = np.where(keep, std_ref, 1.0)
+    distance = 0.5 * (np.abs(mean_p - mean_ref) + np.abs(std_p - std_ref)) / safe
+    return np.where(keep, distance, np.nan)
 
 
 def split_overlap(**context: Any) -> CheckResult:
@@ -174,9 +246,11 @@ def split_overlap(**context: Any) -> CheckResult:
 
     Needs at least two of ``X_train`` / ``X_val`` / ``X_test``; SKIPs otherwise.
     The near-duplicate threshold on the per-feature standardized distance is
-    ``metadata['split_overlap']['atol']`` (default ``1e-3``). Splits larger than
-    ``metadata['split_overlap']['max_rows']`` (default 3000) are subsampled with
-    a fixed seed and the subsampling is noted in the report.
+    ``metadata['split_overlap']['atol']`` (default ``1e-3``). Exact duplicates
+    (rows identical value for value) are counted over every row. The
+    near-duplicate search compares distances, so splits larger than
+    ``metadata['split_overlap']['max_rows']`` (default 3000) are subsampled
+    for it with a fixed seed, and the report says so.
     """
     name = "leakage.split_overlap"
     metadata = context.get("metadata") or {}
@@ -199,22 +273,12 @@ def split_overlap(**context: Any) -> CheckResult:
     if any(s.shape[1] != n_feat for s in raw.values()):
         return skip(name, "splits have differing feature dimensions")
 
-    mu = ref.mean(axis=0)
-    sd = ref.std(axis=0)
-    sd = np.where(sd < 1e-12, 1.0, sd)
-
+    mu, sd = standardizer(ref)
     rng = np.random.default_rng(0)
+    sample = {key: subsample_rows(x.shape[0], cap, rng) for key, x in raw.items()}
+    subsampled = any(x.shape[0] > cap for x in raw.values())
 
-    def prep(x: np.ndarray) -> np.ndarray:
-        if x.shape[0] > cap:
-            idx = rng.choice(x.shape[0], size=cap, replace=False)
-            x = x[idx]
-        return (x - mu) / sd
-
-    subsampled = any(v.shape[0] > cap for v in raw.values())
-    std_splits = {k: prep(v) for k, v in raw.items()}
-
-    keys = list(std_splits)
+    keys = list(raw)
     total_exact = 0
     total_near = 0
     overall_min = float("inf")
@@ -222,18 +286,27 @@ def split_overlap(**context: Any) -> CheckResult:
     for i in range(len(keys)):
         for j in range(i + 1, len(keys)):
             a_key, b_key = keys[i], keys[j]
-            n_exact, n_near, min_d = _cross_overlap(
-                std_splits[a_key], std_splits[b_key], atol
+            a, b = raw[a_key], raw[b_key]
+            identical = _identical_rows(a, b)
+            n_exact = int(identical.sum())
+            d_norm = _nearest_standardized(
+                (a[sample[a_key]] - mu) / sd, (b[sample[b_key]] - mu) / sd, atol
             )
+            n_near = int(np.sum((d_norm < atol) & ~identical[sample[a_key]]))
             total_exact += n_exact
             total_near += n_near
-            if not np.isnan(min_d):
-                overall_min = min(overall_min, min_d)
+            if n_exact:
+                overall_min = 0.0
+            elif d_norm.size:
+                overall_min = min(overall_min, float(d_norm.min()))
             detail_lines.append(
                 f"- {a_key} vs {b_key}: {n_exact} exact, {n_near} near-duplicate rows"
             )
     if subsampled:
-        detail_lines.append(f"- note: splits over {cap} rows were subsampled")
+        detail_lines.append(
+            f"- note: exact duplicates were counted on every row; the near-duplicate "
+            f"search used at most {cap} rows per split"
+        )
 
     metrics = {
         "exact_duplicate_rows": float(total_exact),
@@ -286,22 +359,39 @@ def split_overlap(**context: Any) -> CheckResult:
 split_overlap.check_name = "leakage.split_overlap"
 
 
-def _cross_overlap(a: np.ndarray, b: np.ndarray, atol: float) -> tuple[int, int, float]:
-    """Nearest-neighbor overlap of the rows of ``a`` against ``b``.
+def _identical_rows(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """Mask over the rows of ``a`` that also appear, value for value, in ``b``.
 
-    Both arrays are already standardized. Returns the number of rows of ``a``
-    that are exact duplicates of some row of ``b``, the number that are
-    near-duplicates (per-feature standardized distance below ``atol``), and the
-    smallest such distance.
+    Rows are hashed by their bytes, and a hash match is confirmed by
+    comparing the values, so the cost is one pass over each split rather than
+    a distance per pair of rows. Adding 0.0 turns -0.0 into 0.0 so the two
+    hash alike. A row holding NaN never matches.
+    """
+    a = np.ascontiguousarray(a + 0.0)
+    b = np.ascontiguousarray(b + 0.0)
+    buckets: dict[int, list[int]] = {}
+    for k, row in enumerate(b):
+        buckets.setdefault(hash(row.tobytes()), []).append(k)
+    return np.array(
+        [
+            any(np.array_equal(row, b[k]) for k in buckets.get(hash(row.tobytes()), ()))
+            for row in a
+        ],
+        dtype=bool,
+    )
+
+
+def _nearest_standardized(a: np.ndarray, b: np.ndarray, atol: float) -> np.ndarray:
+    """Per-feature RMS distance from each row of ``a`` to its nearest row of ``b``.
+
+    Both arrays are already standardized. The fast distance expansion is only
+    good to about 1e-7, so the candidates below the near-duplicate threshold
+    ``atol`` are recomputed exactly.
     """
     if a.shape[0] == 0 or b.shape[0] == 0:
-        return 0, 0, float("nan")
+        return np.zeros(0)
     n_feat = a.shape[1]
     dist, index = nn_distances(a, b)
-    # The fast distance is only good to about 1e-7; recompute the candidates exactly.
     close = dist < atol * np.sqrt(n_feat)
     dist[close] = np.sqrt(((a[close] - b[index[close]]) ** 2).sum(axis=1))
-    d_norm = dist / np.sqrt(n_feat)
-    n_exact = int(np.sum(d_norm <= 1e-9))
-    n_near = int(np.sum((d_norm > 1e-9) & (d_norm < atol)))
-    return n_exact, n_near, float(d_norm.min())
+    return dist / np.sqrt(n_feat)
