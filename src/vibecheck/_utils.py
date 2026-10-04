@@ -8,10 +8,77 @@ import numpy as np
 
 from .core import CheckResult, Status
 
+NEED_PREDICTIONS = "need y_test and predictions (predict with X_test, or y_pred)"
+
+ACTION_NONFINITE = (
+    "Find the inputs that give non-finite outputs; clip or renormalize them, or "
+    "restrict the domain."
+)
+
 
 def skip(name: str, reason: str) -> CheckResult:
     """Build a SKIP result for a check whose inputs were absent."""
     return CheckResult(name=name, status=Status.SKIP, summary=f"skipped: {reason}")
+
+
+def match_shape(a: np.ndarray, shape: tuple[int, ...]) -> np.ndarray | None:
+    """Return ``a`` reshaped to ``shape``, or None when the two layouts differ.
+
+    The reshape is allowed only when the shapes agree after dropping size-1
+    axes: ``(n, 1)`` against ``(n,)`` is accepted, but a transposed ``(C, n)``
+    against ``(n, C)`` is not, even though the sizes match.
+    """
+    shape = tuple(shape)
+    if a.shape == shape:
+        return a
+    if _squeezed(a.shape) == _squeezed(shape):
+        return a.reshape(shape)
+    return None
+
+
+def shape_mismatch(
+    name: str, got: tuple[int, ...], want: tuple[int, ...], what: str = "prediction"
+) -> CheckResult:
+    """Build the FAIL result for an output whose shape cannot be aligned with ``y_test``."""
+    return CheckResult(
+        name=name,
+        status=Status.FAIL,
+        summary=f"{what} shape {tuple(got)} does not match y_test shape {tuple(want)}",
+    )
+
+
+def _squeezed(shape: tuple[int, ...]) -> tuple[int, ...]:
+    """Return ``shape`` with size-1 axes removed, e.g. ``(n, 1)`` -> ``(n,)``."""
+    return tuple(d for d in shape if d != 1)
+
+
+def same_sample_shape(a_shape: tuple[int, ...], b_shape: tuple[int, ...]) -> bool:
+    """True when two arrays hold samples of the same shape, ignoring size-1 axes."""
+    return _squeezed(a_shape[1:]) == _squeezed(b_shape[1:])
+
+
+def varies(std: np.ndarray, mean: np.ndarray) -> np.ndarray:
+    """True where a feature varies: its std is above the rounding noise of its mean.
+
+    The test is relative, so a feature measured in small units (values near
+    1e-20, say) still counts as varying; an absolute cutoff would drop it.
+    """
+    floor = np.maximum(1e-9 * np.abs(mean), np.finfo(float).tiny)
+    return np.asarray(std) > floor
+
+
+def standardizer(x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Per-column mean and std of ``x``; a constant column gets std 1 so it scales to 0."""
+    mu = x.mean(axis=0)
+    sd = x.std(axis=0)
+    return mu, np.where(varies(sd, mu), sd, 1.0)
+
+
+def subsample_rows(n: int, cap: int, rng: np.random.Generator) -> np.ndarray:
+    """Indices of at most ``cap`` of ``n`` rows, drawn without replacement and kept in order."""
+    if n <= cap:
+        return np.arange(n)
+    return np.sort(rng.choice(n, size=cap, replace=False))
 
 
 def get_array(context: dict[str, Any], key: str) -> np.ndarray | None:

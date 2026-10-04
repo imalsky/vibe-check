@@ -98,3 +98,93 @@ def test_calibration_fail_on_mean_shape_mismatch():
     assert result.status is vc.Status.FAIL
     assert "shape" in result.summary
 
+
+def test_calibration_fail_on_negative_std():
+    # abs() used to turn a negative std positive, so this passed as well calibrated.
+    x, y = _standard_normal_targets(seed=8)
+    result = calibration.coverage(
+        X_test=x, y_test=y, predict=lambda xx: np.zeros((xx.shape[0], 1)),
+        metadata={"predicted_std": -np.ones_like(y)},
+    )
+    assert result.status is vc.Status.FAIL
+    assert "negative or non-finite" in result.summary
+
+
+def test_calibration_fail_on_nan_std():
+    x, y = _standard_normal_targets(seed=9)
+    std = np.ones_like(y)
+    std[0, 0] = np.nan
+    result = calibration.coverage(
+        X_test=x, y_test=y, predict=lambda xx: np.zeros((xx.shape[0], 1)),
+        metadata={"predicted_std": std},
+    )
+    assert result.status is vc.Status.FAIL
+
+
+def test_calibration_fail_on_transposed_mean():
+    # Same size, different layout: the rule is the one error.pointwise uses.
+    rng = np.random.default_rng(10)
+    y = rng.normal(size=(400, 2))
+    result = calibration.coverage(
+        X_test=np.zeros((400, 1)), y_test=y, y_pred=y.T, metadata={"predicted_std": 1.0},
+    )
+    assert result.status is vc.Status.FAIL
+    assert "shape" in result.summary
+
+
+def test_calibration_fail_on_std_shape_mismatch():
+    x, y = _standard_normal_targets(seed=11)
+    result = calibration.coverage(
+        X_test=x, y_test=y, predict=lambda xx: np.zeros((xx.shape[0], 1)),
+        metadata={"predicted_std": np.ones(7)},
+    )
+    assert result.status is vc.Status.FAIL
+    assert "predicted std shape" in result.summary
+
+
+def test_calibration_warns_on_heavy_tails_the_coverage_gaps_miss():
+    # Student-t errors with 2 degrees of freedom and a std that fits the bulk:
+    # every coverage gap is under the warn tolerance, but 3.8% of values fall
+    # beyond 3 sigma against 0.27% for a Gaussian.
+    rng = np.random.default_rng(12)
+    y = rng.standard_t(2, size=(5000, 1))
+    result = calibration.coverage(
+        X_test=np.zeros((5000, 1)), y_test=y, y_pred=np.zeros_like(y),
+        metadata={"predicted_std": 1.6},
+    )
+    assert result.metrics["max_abs_coverage_deviation"] < result.metrics["warn_tol"]
+    assert result.status is vc.Status.WARN
+    assert "tails" in result.summary
+    assert "conformal" in result.action
+
+
+def test_calibration_wide_bulk_with_heavy_tails_does_not_say_shrink():
+    # A std this large makes the 1-sigma intervals far too wide, yet the tails
+    # still miss: shrinking the std, the old advice, would make them worse.
+    rng = np.random.default_rng(13)
+    y = rng.standard_t(1.5, size=(5000, 1))
+    result = calibration.coverage(
+        X_test=np.zeros((5000, 1)), y_test=y, y_pred=np.zeros_like(y),
+        metadata={"predicted_std": 3.0},
+    )
+    assert result.status is vc.Status.FAIL
+    assert "too wide" in result.summary and "tails" in result.summary
+    assert "Shrink" not in result.action
+
+
+def test_calibration_tail_rule_quiet_for_gaussian_errors():
+    x, y = _standard_normal_targets(seed=14)
+    result = calibration.coverage(
+        X_test=x, y_test=y, y_pred=np.zeros_like(y), metadata={"predicted_std": 1.0},
+    )
+    assert result.status is vc.Status.PASS
+
+
+def test_calibration_zero_std_misses_every_nonzero_error():
+    x, y = _standard_normal_targets(seed=15)
+    result = calibration.coverage(
+        X_test=x, y_test=y, y_pred=np.zeros_like(y), metadata={"predicted_std": 0.0},
+    )
+    assert result.status is vc.Status.FAIL
+    assert result.metrics["empirical_coverage_3sigma"] == 0.0
+    assert "too narrow" in result.summary
