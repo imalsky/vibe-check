@@ -3,29 +3,24 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
-from vibecheck._utils import as_2d, nn_distances, run_predict, to_numpy
-
-
-def test_as_2d_flattens_trailing_axes():
-    assert as_2d(np.zeros((5, 2, 3))).shape == (5, 6)
+from vibecheck._utils import as_2d, match_shape, nn_distances, run_predict, to_numpy, varies
 
 
-def test_as_2d_promotes_1d():
-    assert as_2d(np.zeros(7)).shape == (7, 1)
-
-
-def test_as_2d_handles_zero_row_2d():
-    # reshape(0, -1) is ambiguous in numpy; the empty case is handled explicitly.
-    assert as_2d(np.zeros((0, 3))).shape == (0, 3)
-
-
-def test_as_2d_handles_zero_row_nd():
-    assert as_2d(np.zeros((0, 2, 3))).shape == (0, 6)
-
-
-def test_as_2d_handles_empty_1d():
-    assert as_2d(np.zeros(0)).shape == (0, 1)
+@pytest.mark.parametrize(
+    ("shape", "expected"),
+    [
+        ((5, 2, 3), (5, 6)),  # trailing axes are flattened
+        ((7,), (7, 1)),  # a 1-D array is one feature
+        # Empty inputs: reshape(0, -1) is ambiguous in numpy, so these are explicit.
+        ((0, 3), (0, 3)),
+        ((0, 2, 3), (0, 6)),
+        ((0,), (0, 1)),
+    ],
+)
+def test_as_2d(shape, expected):
+    assert as_2d(np.zeros(shape)).shape == expected
 
 
 class _FakeTensor:
@@ -90,3 +85,15 @@ def test_nn_distances_exclude_self_skips_the_zero_match():
     full = np.sqrt(((a[:, None, :] - a[None, :, :]) ** 2).sum(-1))
     np.fill_diagonal(full, np.inf)
     assert np.allclose(dist, full.min(axis=1))
+
+
+def test_match_shape_accepts_size_one_axes_but_not_a_transpose():
+    a = np.zeros((10, 1))
+    assert match_shape(a, (10,)).shape == (10,)
+    assert match_shape(np.zeros((2, 10)), (10, 2)) is None
+
+
+def test_varies_is_relative_to_the_mean():
+    assert varies(np.array([1e-21]), np.array([1e-20]))[0]  # small units still vary
+    assert not varies(np.array([1e-12]), np.array([1e4]))[0]  # rounding noise of a constant
+    assert not varies(np.array([0.0]), np.array([0.0]))[0]

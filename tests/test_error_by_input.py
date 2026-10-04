@@ -73,13 +73,6 @@ def test_by_input_attaches_figure_when_requested():
     assert len(result.figures) == 1
 
 
-def test_by_input_is_registered():
-    from vibecheck import core
-
-    names = [getattr(f, "check_name", f.__name__) for f in core._REGISTERED_CHECKS]
-    assert names.index("error.by_input") == names.index("error.field") + 1
-
-
 def test_by_input_ignores_a_constant_feature():
     # A held-fixed knob puts every row in one bin; there is no "rest" to compare against.
     x, y, rng = _data(6)

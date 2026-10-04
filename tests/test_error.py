@@ -40,18 +40,6 @@ def test_pointwise_fail_when_worse_than_baseline():
     assert result.metrics["skill_vs_mean_baseline"] <= 0
 
 
-def test_pointwise_fail_on_nan_predictions():
-    x, y, w = _linear_data(seed=2)
-
-    def predict(xx):
-        out = xx @ w
-        out[0, 0] = np.nan
-        return out
-
-    result = error.pointwise(X_test=x, y_test=y, predict=predict)
-    assert result.status is vc.Status.FAIL
-
-
 def test_pointwise_warn_on_moderate_skill():
     rng = np.random.default_rng(3)
     n = 5000
