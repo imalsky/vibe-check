@@ -202,3 +202,26 @@ def test_symmetry_pass_and_fail():
     )
     assert r_good.status is vc.Status.PASS
     assert r_bad.status is vc.Status.FAIL
+
+
+def test_bounds_without_limits_pass_finite_outputs_and_fail_infinite_ones():
+    # Open bounds give an excess of -inf, which must count as satisfied.
+    y = np.array([[1.0, -5.0], [np.inf, 0.0]])
+    result = constraints.physical(
+        y_pred=y, metadata={"constraints": [{"type": "bounds", "name": "open"}]}
+    )
+    assert result.metrics["constraint_open_violation_fraction"] == 0.25
+
+
+def test_positivity_counts_positive_infinity_as_a_violation():
+    result = constraints.physical(
+        y_pred=np.array([[1.0, np.inf]]), metadata={"constraints": [{"type": "positivity"}]}
+    )
+    assert result.metrics["constraint_positivity_0_violation_fraction"] == 0.5
+
+
+def test_monotonic_along_a_single_value_still_flags_nan():
+    result = constraints.physical(
+        y_pred=np.array([[np.nan]]), metadata={"constraints": [{"type": "monotonic"}]}
+    )
+    assert result.status is vc.Status.FAIL

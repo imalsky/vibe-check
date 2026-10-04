@@ -316,3 +316,17 @@ def test_split_overlap_counts_exact_duplicates_outside_the_subsample():
     assert result.metrics["exact_duplicate_rows"] == 3
     assert result.metrics["min_standardized_distance"] == 0.0
     assert "counted on every row" in result.details
+
+
+def test_normalization_raises_on_nan_statistics():
+    # nanmax used to skip the NaN entry, so the remaining entries could PASS.
+    import pytest
+
+    x_train, x_test = _split()
+    std = x_train.std(axis=0)
+    std[0] = np.nan
+    with pytest.raises(ValueError, match="NaN or inf"):
+        leakage.normalization(
+            X_train=x_train, X_test=x_test,
+            metadata={"normalization": {"mean": x_train.mean(axis=0), "std": std}},
+        )

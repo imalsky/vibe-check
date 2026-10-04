@@ -137,29 +137,46 @@ def _tolerance(spec: dict) -> float:
 def _eval_constraint(y: np.ndarray, spec: dict, tol: float) -> tuple[int, int, float]:
     """Return ``(n_violations, n_total, max_magnitude)`` for one known constraint.
 
-    Each branch computes how far every value is from satisfying the constraint
-    (0 when it does). A value counts as satisfied only when that excess is
-    finite and within ``tol``, so NaN and inf outputs count as violations.
+    Each branch computes, for every place the constraint is checked, how far
+    the outputs are from satisfying it (``excess``, at most 0 when satisfied)
+    and whether the outputs it involves are finite (``finite``). A place
+    counts as satisfied only when its outputs are finite and its excess is
+    within ``tol``, so NaN and inf outputs are violations even where the
+    excess alone would hide them (an infinite value is "positive").
     """
     ctype = spec["type"]
     vals = _select(y, spec)
     axis = int(spec.get("axis", -1))
+    finite_vals = np.isfinite(vals)
     if ctype in ("positivity", "nonnegative"):
-        excess = -vals
+        excess, finite = -vals, finite_vals
     elif ctype == "bounds":
         low = float(spec.get("low", -np.inf))
         high = float(spec.get("high", np.inf))
-        excess = np.maximum(low - vals, vals - high)
+        with np.errstate(invalid="ignore"):
+            excess = np.maximum(low - vals, vals - high)  # -inf with no bounds: satisfied
+        finite = finite_vals
     elif ctype in ("sum", "conservation"):
         excess = np.abs(vals.sum(axis=axis) - float(spec.get("value", 1.0)))
+        finite = finite_vals.all(axis=axis)
     elif ctype in ("monotonic", "monotonicity"):
-        diffs = np.diff(vals, axis=axis)
-        excess = -diffs if bool(spec.get("increasing", True)) else diffs
+        if vals.shape[axis] < 2:
+            # Nothing to order along a length-1 axis; only non-finite values can violate.
+            excess, finite = np.zeros(vals.shape), finite_vals
+        else:
+            diffs = np.diff(vals, axis=axis)
+            excess = -diffs if bool(spec.get("increasing", True)) else diffs
+            n = vals.shape[axis]
+            finite = (np.take(finite_vals, range(1, n), axis=axis)
+                      & np.take(finite_vals, range(n - 1), axis=axis))
     else:  # symmetry
         excess = np.abs(vals - np.flip(vals, axis=axis))
-    satisfied = np.isfinite(excess) & (excess <= tol)
-    magnitude = np.where(np.isfinite(excess), np.clip(excess, 0.0, None), np.inf)
-    return int(np.sum(~satisfied)), int(excess.size), _max0(magnitude)
+        finite = finite_vals & np.flip(finite_vals, axis=axis)
+    with np.errstate(invalid="ignore"):
+        excess = np.maximum(excess, 0.0)  # NaN stays NaN
+        satisfied = finite & (excess <= tol)
+    magnitude = np.where(finite & np.isfinite(excess), excess, np.inf)
+    return int(np.sum(~satisfied)), int(satisfied.size), _max0(magnitude)
 
 
 def _max0(a: np.ndarray) -> float:

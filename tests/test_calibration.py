@@ -188,3 +188,10 @@ def test_calibration_zero_std_misses_every_nonzero_error():
     assert result.status is vc.Status.FAIL
     assert result.metrics["empirical_coverage_3sigma"] == 0.0
     assert "too narrow" in result.summary
+
+
+def test_calibration_skips_empty_targets():
+    result = calibration.coverage(
+        y_test=np.empty((0, 1)), y_pred=np.empty((0, 1)), metadata={"predicted_std": 1.0}
+    )
+    assert result.status is vc.Status.SKIP

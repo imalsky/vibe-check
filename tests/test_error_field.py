@@ -248,3 +248,11 @@ def test_field_percent_error_is_not_swamped_in_small_units():
     result = error.field(X_test=x, y_test=y, y_train=y, predict=lambda xx: 1.1 * y)
     assert abs(result.metrics["mean_abs_percent_error"] - 10.0) < 0.5
     assert result.status is vc.Status.WARN
+
+
+def test_field_figures_for_a_single_point_grid_leave_out_the_spectrum():
+    pytest.importorskip("matplotlib")
+    y = np.ones((5, 1, 1))
+    result = error.field(y_test=y, y_pred=y, metadata={"make_figures": True})
+    assert result.status is vc.Status.PASS
+    assert len(result.figures) == 3  # the three maps, and no spectrum without wavenumbers

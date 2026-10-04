@@ -69,6 +69,8 @@ def coverage(**context: Any) -> CheckResult:
             "metadata['predicted_std'])",
         )
     y_true = y_test
+    if y_true.size == 0:
+        return skip(name, "y_test is empty")
     aligned = match_shape(mean, y_true.shape)
     if aligned is None:
         return shape_mismatch(name, mean.shape, y_true.shape)

@@ -46,7 +46,8 @@ def normalization(**context: Any) -> CheckResult:
     the largest over its entries, so a leak in one feature is not averaged
     away by many clean ones, and the details name that entry. Entries whose
     reference std is within rounding of zero (relative to the mean) are left
-    out. The provided statistics count as a match when the distance is under
+    out. Statistics with NaN or inf raise ``ValueError``, recorded as ERROR.
+    The provided statistics count as a match when the distance is under
     ``rtol`` (default ``1e-3``, under each scaler's metadata key). A std
     computed with ddof 0 or 1 both count.
 
@@ -67,7 +68,7 @@ def normalization(**context: Any) -> CheckResult:
 
     outcomes, skipped, metrics, detail_lines = [], [], {}, []
     for kind, key, prefix, names_key in given:
-        outcome = _judge_scaler(context, metadata[key], prefix, names_key)
+        outcome = _judge_scaler(context, key, prefix, names_key)
         if isinstance(outcome, str):
             skipped.append(f"{kind} scaler: {outcome}")
             continue
@@ -136,13 +137,16 @@ normalization.assumes = (
 )
 
 
-def _judge_scaler(context: dict, norm: dict, prefix: str, names_key: str):
+def _judge_scaler(context: dict, key: str, prefix: str, names_key: str):
     """Compare one scaler's statistics with the train-only and full-data statistics.
 
-    ``prefix`` is ``"X"`` for the input scaler and ``"y"`` for the target
-    scaler. Returns ``(status, d_train, d_full, rtol, worst_entry)``, or a
-    string saying why the scaler cannot be judged.
+    ``key`` is the metadata key holding the statistics, and ``prefix`` is
+    ``"X"`` for the input scaler and ``"y"`` for the target scaler. Returns
+    ``(status, d_train, d_full, rtol, worst_entry)``, or a string saying why
+    the scaler cannot be judged. Raises ``ValueError`` on non-finite
+    statistics, which the orchestrator records as ERROR.
     """
+    norm = (context.get("metadata") or {})[key]
     if "mean" not in norm or "std" not in norm:
         return "needs 'mean' and 'std'"
     train = get_array(context, f"{prefix}_train")
@@ -169,6 +173,11 @@ def _judge_scaler(context: dict, norm: dict, prefix: str, names_key: str):
         return (
             f"statistics of shape {mean_p.shape} do not fit per-sample shape "
             f"{train.shape[1:]}"
+        )
+    if not (np.isfinite(mean_p).all() and np.isfinite(std_p).all()):
+        raise ValueError(
+            f"metadata['{key}'] holds NaN or inf; a scaler with such entries turns its "
+            "inputs into NaN, so fix the statistics before checking them"
         )
     rtol = float(norm.get("rtol", 1e-3))
     mean_p, std_p = mean_p.ravel(), std_p.ravel()

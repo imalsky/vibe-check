@@ -301,3 +301,22 @@ def test_drift_warns_on_a_broad_shift_below_the_corrected_line():
     assert result.metrics["frac_features_shifted"] >= 0.5
     assert result.status is vc.Status.WARN
     assert "broad" in result.summary
+
+
+def test_coverage_skips_when_too_few_test_rows_to_judge():
+    # One test point against a 10% iid rate: the default warn line used to sit at
+    # 100%, so even a point far outside passed.
+    result = distribution.coverage(X_train=np.arange(20.0)[:, None], X_test=[[1000.0]])
+    assert result.status is vc.Status.SKIP
+    assert "too few" in result.summary
+    told = distribution.coverage(
+        X_train=np.arange(20.0)[:, None], X_test=[[1000.0]],
+        metadata={"coverage": {"warn_frac": 0.5}},
+    )
+    assert told.status is vc.Status.WARN
+
+
+def test_coverage_skips_an_empty_test_split():
+    rng = np.random.default_rng(46)
+    result = distribution.coverage(X_train=rng.normal(size=(50, 2)), X_test=np.empty((0, 2)))
+    assert result.status is vc.Status.SKIP

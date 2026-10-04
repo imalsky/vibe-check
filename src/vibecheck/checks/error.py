@@ -367,7 +367,8 @@ def field(**context: Any) -> CheckResult:
     plt = want_figures(context)
     if plt is not None and all_finite:
         figures = _field_figures(plt, y_true[worst], y_hat[worst], floor)
-        figures.append(_spectrum_figure(plt, *spectrum))
+        if spectrum[0].size > 1:  # a grid of one point has no wavenumber above zero
+            figures.append(_spectrum_figure(plt, *spectrum))
 
     action = ""
     if not all_finite:

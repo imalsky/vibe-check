@@ -79,6 +79,8 @@ def coverage(**context: Any) -> CheckResult:
         return skip(name, "X_train and X_test have differing feature dimensions")
     if x_train.shape[0] < 2:
         return skip(name, "need at least two training rows to define a domain")
+    if x_test.shape[0] == 0:
+        return skip(name, "X_test has no rows")
     n_bad = int(np.sum(~np.isfinite(x_train)))
     if n_bad:
         return CheckResult(
@@ -98,6 +100,13 @@ def coverage(**context: Any) -> CheckResult:
     else:
         spread = np.sqrt(expected * (1.0 - expected) / max(m, 1))
         warn_frac = max(0.01, expected + 3.0 * float(spread))
+        if warn_frac >= 1.0:
+            return skip(
+                name,
+                f"{m} test row(s) are too few to tell extrapolation from chance: iid points "
+                f"leave the envelope {expected:.0%} of the time, so the default warn line "
+                "is above 100%; set metadata['coverage']['warn_frac'] to judge them",
+            )
     if user_fail is not None:
         fail_frac = float(user_fail)
     else:
