@@ -10,6 +10,8 @@ from .core import CheckResult, Status
 
 NEED_PREDICTIONS = "need y_test and predictions (predict with X_test, or y_pred)"
 
+RETURNED_NONE = "predict returned None; it must return the predictions for the batch it is given"
+
 ACTION_NONFINITE = (
     "Find the inputs that give non-finite outputs; clip or renormalize them, or "
     "restrict the domain."
@@ -106,12 +108,15 @@ def run_predict(predict: Any, x: Any) -> tuple[np.ndarray | None, Any, str | Non
     """Call ``predict`` once on ``x``. Returns ``(y_pred, predicted_std, error)``.
 
     A ``(mean, std)`` return is split into the first two. A raised call gives
-    ``(None, None, "predict raised: ...")``.
+    ``(None, None, "predict raised: ...")``, and a call that returns None,
+    as a function with no ``return`` statement does, gives ``RETURNED_NONE``.
     """
     try:
         out = predict(np.asarray(x))
     except Exception as exc:
         return None, None, f"predict raised: {exc!r}"
+    if out is None:
+        return None, None, RETURNED_NONE
     if isinstance(out, (tuple, list)) and len(out) == 2:
         return to_numpy(out[0]), to_numpy(out[1]), None
     return to_numpy(out), None, None

@@ -10,7 +10,7 @@ import json
 import math
 import platform
 import warnings
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
@@ -459,8 +459,13 @@ def check(
     The data splits and ``metadata`` are optional. A check whose inputs were
     not given returns ``Status.SKIP``; a check that raises is recorded as
     ``Status.ERROR`` and the run continues. ``skip`` names checks not to run,
-    e.g. ``["speed.inference"]``. Unrecognized top-level ``metadata`` keys
-    trigger a ``UserWarning``. The keys, and the check that reads each:
+    e.g. ``["speed.inference"]``; a single name may be given as a string.
+
+    Arguments that cannot be meant are refused before any check runs:
+    ``ValueError`` for an ``X`` and ``y`` of one split with different numbers
+    of rows, or an unknown name in ``skip``; ``TypeError`` for a ``metadata``
+    that is not a dict. Unrecognized top-level ``metadata`` keys trigger a
+    ``UserWarning``. The keys, and the check that reads each:
 
     - ``normalization``: ``{"mean", "std", "rtol"}``, the input scaler
       statistics you applied, per feature or per channel, and
@@ -495,7 +500,7 @@ def check(
     from . import __version__
     from ._utils import run_predict, to_numpy  # _utils imports this module
 
-    skip = set(skip)
+    skip = {skip} if isinstance(skip, str) else set(skip)
     known = {f.check_name for f in _REGISTERED_CHECKS}
     unknown = sorted(skip - known)
     if unknown:
@@ -503,6 +508,21 @@ def check(
             f"unknown check name(s) in skip: {', '.join(unknown)}; "
             f"the checks are {', '.join(sorted(known))}"
         )
+    if metadata is not None and not isinstance(metadata, Mapping):
+        raise TypeError(
+            f"metadata must be a dict of settings, got {type(metadata).__name__}; "
+            "for example metadata={'make_figures': True}"
+        )
+    pairs = {"train": (X_train, y_train), "val": (X_val, y_val), "test": (X_test, y_test)}
+    for split, (x, y) in pairs.items():
+        if x is None or y is None:
+            continue
+        x_rows, y_rows = np.shape(x)[:1], np.shape(y)[:1]
+        if x_rows and y_rows and x_rows != y_rows:
+            raise ValueError(
+                f"X_{split} has {x_rows[0]} rows but y_{split} has {y_rows[0]}; row i of "
+                f"y_{split} must be the target for row i of X_{split}"
+            )
 
     report = Report()
     metadata = metadata or {}

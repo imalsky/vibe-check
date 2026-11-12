@@ -40,6 +40,9 @@ def inference(**context: Any) -> CheckResult:
     x_test = context.get("X_test")
     if predict is None or x_test is None:
         return skip(name, "need predict and X_test")
+    # The shared call already failed: a timing of that call would mean nothing.
+    if context.get("predict_error"):
+        return CheckResult(name=name, status=Status.FAIL, summary=context["predict_error"])
 
     x = np.asarray(x_test)
     n = int(x.shape[0]) if x.ndim >= 1 else 0

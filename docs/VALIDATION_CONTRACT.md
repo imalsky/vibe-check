@@ -76,8 +76,14 @@ The markdown and HTML renderers accept an optional `title` keyword, so a
 report can name the surrogate it describes. `print(report)` gives a short,
 per-check listing.
 
-`check(..., skip=[...])` leaves out checks by name; an unknown name raises
-`ValueError`.
+`check(..., skip=[...])` leaves out checks by name; one name may be given as
+a string, and an unknown name raises `ValueError`.
+
+`check` refuses arguments that cannot be meant, before any check runs: an
+`X` and `y` of one split with different numbers of rows raise `ValueError`,
+and a `metadata` that is not a dict raises `TypeError`. A `predict` that
+returns None, as a function with no `return` statement does, is a FAIL of
+every check that uses it, worded as such.
 
 ## The core checks
 

@@ -18,7 +18,9 @@ First functional release.
   `(mean, std)` pair. Saved predictions can be passed as `y_pred` instead of
   `predict`, and `skip` leaves out checks by name. A check that raises is
   recorded as ERROR. Unknown `metadata` keys warn, at the top level and inside
-  each dict-valued entry.
+  each dict-valued entry. `check` refuses a split whose `X` and `y` differ
+  in rows and a `metadata` that is not a dict, takes one `skip` name as a
+  string, and reports a `predict` that returns None as such.
 - Twelve checks: `leakage.normalization`, `leakage.split_overlap`,
   `distribution.coverage`, `distribution.drift`, `error.pointwise`,
   `error.field`, `error.by_input`, `calibration.coverage`,
