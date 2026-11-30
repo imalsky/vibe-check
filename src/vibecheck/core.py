@@ -409,16 +409,6 @@ _METADATA_KEYS: dict[str, set[str] | None] = {
 }
 
 
-def _refuse_complex(arrays: dict[str, Any]) -> None:
-    """Raise TypeError for an array argument with complex values; casting would drop them."""
-    for label, value in arrays.items():
-        if value is not None and np.iscomplexobj(value):
-            raise TypeError(
-                f"{label} holds complex values; vibe-check compares real numbers, so pass "
-                "the real and imaginary parts as separate features or outputs"
-            )
-
-
 def _refuse_nan_settings(metadata: dict[str, Any]) -> None:
     """Raise ValueError for a NaN threshold: NaN compares False, so it would pass anything."""
     settings = [
@@ -526,7 +516,7 @@ def check(
       error.by_input, error.pointwise)
     """
     from . import __version__
-    from ._utils import run_predict, to_numpy  # _utils imports this module
+    from ._utils import holds_complex, run_predict, to_numpy  # _utils imports this module
 
     skip = {skip} if isinstance(skip, str) else set(skip)
     known = {f.check_name for f in _REGISTERED_CHECKS}
@@ -561,11 +551,17 @@ def check(
         for stat in ("mean", "std")
         if isinstance(metadata.get(key), dict)
     }
-    _refuse_complex({
+    arrays = {
         "X_train": X_train, "y_train": y_train, "X_val": X_val, "y_val": y_val,
         "X_test": X_test, "y_test": y_test, "y_pred": y_pred,
         "metadata['predicted_std']": metadata.get("predicted_std"), **scalers,
-    })
+    }
+    for label, value in arrays.items():
+        if value is not None and holds_complex(value):
+            raise TypeError(
+                f"{label} holds complex values; vibe-check compares real numbers, so pass "
+                "the real and imaginary parts as separate features or outputs"
+            )
     _refuse_nan_settings(metadata)
     y_pred_std = predict_error = None
     y_pred_supplied = y_pred is not None

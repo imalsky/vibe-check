@@ -65,6 +65,8 @@ def test_split_whose_inputs_and_targets_differ_in_rows_is_refused(split):
         lambda x: [[1.0], [2.0, 3.0]] * (len(x) // 2),  # ragged
         lambda x: _predict(x)[:5],  # too few rows
         lambda x: [1.0, 2.0],  # a list is one output, not (mean, std)
+        lambda x: np.array([np.complex128(v) for v in _predict(x)[:, 0] + 1j], dtype=object),
+        lambda x: [10**1000] * len(x),  # too large for a float
     ],
 )
 def test_predict_output_that_is_not_one_real_row_per_input_fails_every_output_check(bad_output):
@@ -110,3 +112,29 @@ def test_failed_predict_does_not_fail_checks_whose_other_inputs_are_missing():
                  "speed.inference"):
         assert statuses[name] is vc.Status.SKIP, (name, statuses[name])
     assert statuses["model.determinism"] is vc.Status.FAIL  # it uses predict and has its inputs
+
+
+class _TensorThatRequiresGrad:
+    """Stands in for a torch tensor with requires_grad: numpy may read it only after detach()."""
+
+    def __init__(self, values):
+        self.values = np.asarray(values)
+
+    def detach(self):
+        return self.values
+
+    def __array__(self, dtype=None, copy=None):
+        raise RuntimeError("Can't call numpy() on Tensor that requires grad")
+
+
+def test_saved_predictions_that_need_detach_are_read():
+    data = _data()
+    report = vc.check(y_pred=_TensorThatRequiresGrad(_predict(data["X_test"])), **data)
+    assert {r.name: r.status for r in report.results}["error.pointwise"] is vc.Status.PASS
+
+
+def test_complex_objects_in_saved_predictions_are_refused():
+    data = _data()
+    y_pred = np.array([np.complex128(v) for v in data["y_test"][:, 0] + 1e4j], dtype=object)
+    with pytest.raises(TypeError, match="y_pred holds complex values"):
+        vc.check(y_pred=y_pred[:, None], **data)

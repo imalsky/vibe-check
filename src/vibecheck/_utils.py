@@ -137,7 +137,26 @@ def get_array(context: dict[str, Any], key: str) -> np.ndarray | None:
     value = context.get(key)
     if value is None:
         return None
-    return np.asarray(value, dtype=float)
+    return np.asarray(_detached(value), dtype=float)
+
+
+def _detached(value: Any) -> Any:
+    """``value`` with ``detach()`` and ``cpu()`` applied where it has them (a torch tensor)."""
+    if hasattr(value, "detach"):
+        value = value.detach()
+    if hasattr(value, "cpu"):
+        value = value.cpu()
+    return value
+
+
+def holds_complex(value: Any) -> bool:
+    """True when ``value`` has complex entries, as a complex dtype or as complex objects."""
+    arr = np.asarray(_detached(value))
+    if np.iscomplexobj(arr):
+        return True
+    return arr.dtype == object and any(
+        isinstance(v, (complex, np.complexfloating)) for v in arr.flat
+    )
 
 
 def to_numpy(value: Any, *, copy: bool = True) -> np.ndarray:
@@ -149,12 +168,8 @@ def to_numpy(value: Any, *, copy: bool = True) -> np.ndarray:
     this result. Complex values raise ``TypeError``: casting them to float
     would drop the imaginary part.
     """
-    if hasattr(value, "detach"):
-        value = value.detach()
-    if hasattr(value, "cpu"):
-        value = value.cpu()
-    arr = np.asarray(value)
-    if np.iscomplexobj(arr):
+    arr = np.asarray(_detached(value))
+    if holds_complex(arr):
         raise TypeError(
             f"got complex values (dtype {arr.dtype}); pass the real and imaginary parts "
             "as separate outputs"
@@ -183,8 +198,8 @@ def run_predict(predict: Any, x: Any) -> tuple[np.ndarray | None, Any, str | Non
             mean, std = to_numpy(out[0]), to_numpy(out[1])
         else:
             mean, std = to_numpy(out), None
-    except (TypeError, ValueError) as exc:
-        return None, None, f"predict returned an output that is not a real array: {exc}"
+    except Exception as exc:  # ragged, complex, or too large for a float
+        return None, None, f"predict returned an output that is not a real array: {exc!r}"
     if x.ndim >= 1 and (mean.ndim == 0 or mean.shape[0] != x.shape[0]):
         return None, None, (
             f"predict returned shape {mean.shape} for {x.shape[0]} input rows; it must "

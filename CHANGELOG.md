@@ -25,6 +25,10 @@ Fixes from a review of 0.1.0. Each has a regression test.
 - `check` refuses complex array arguments (`TypeError`) and NaN thresholds
   in `metadata` (`ValueError`), naming the argument; a NaN threshold made a
   check pass anything.
+- Inputs and saved predictions are read through `detach()` where they have
+  it, so a torch tensor that requires grad works; complex values held as
+  objects are refused too; an output too large for a float is a predict
+  error rather than an exception that stops the report.
 - Predictions are aligned with `y_test` only when the sample axes match:
   `(1, n)` no longer passes against `(n, 1)`. A `sum` constraint on a 1-D
   output is per sample; it summed across samples.
