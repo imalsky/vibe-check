@@ -119,15 +119,17 @@ report = vc.check(
 )
 ```
 
-`model.determinism`, `export.roundtrip`, and `speed.inference` need the model
-and report SKIP; the rest run from numpy. This is the path for a CI runner
+`model.determinism` and `speed.inference` need the model and report SKIP;
+the rest run from numpy. `export.roundtrip` runs too when the exported
+model is given as `metadata["exported_predict"]`: it compares that model's
+outputs on `X_test` with the saved predictions. This is the path for a CI runner
 without a GPU or the training framework, and for a reviewer who has the
 arrays but not the weights.
 
 ## Leaving checks out
 
 ```python
-report = vc.check(predict, skip=["speed.inference"], ...)
+report = vc.check(predict, skip=["speed.inference"], X_test=X_test, y_test=y_test)
 ```
 
 A check whose inputs are missing reports SKIP on its own; `skip` is for

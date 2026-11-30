@@ -139,3 +139,11 @@ def test_export_unpacks_mean_and_std_on_both_paths():
 
     result = export.roundtrip(X_test=x, predict=predict, metadata={"exported_predict": predict})
     assert result.status is vc.Status.PASS, result.summary
+
+
+def test_export_runs_against_saved_predictions_without_predict():
+    x = np.random.default_rng(3).normal(size=(40, 2))
+    exported = _base_predict(np.ones((2, 1)))
+    report = vc.check(X_test=x, y_pred=exported(x), metadata={"exported_predict": exported})
+    status = {r.name: r.status for r in report.results}["export.roundtrip"]
+    assert status is vc.Status.PASS

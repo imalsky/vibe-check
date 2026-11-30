@@ -132,8 +132,9 @@ two files so a reviewer can read them without rerunning:
 
 If the model needs a GPU or a framework the runner does not have, save the
 test-set predictions once and pass them as `y_pred`; the checks that need
-the model to run (determinism, export, speed) report SKIP and the rest run
-from numpy.
+the model to run (determinism, speed) report SKIP and the rest run from
+numpy. The export check runs when the exported model is given, against the
+saved predictions.
 
 ## Turning on more checks
 

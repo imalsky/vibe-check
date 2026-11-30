@@ -23,8 +23,9 @@ def roundtrip(**context: Any) -> CheckResult:
     Verdict: every element within tolerance -> PASS; a small fraction differing
     (at or below ``warn_frac``, default 0.01) -> WARN; more than that -> FAIL. A
     shape mismatch between the two paths is a FAIL, and a raised call on either
-    path is a FAIL naming which path raised. Needs ``predict``, ``X_test``, and
-    ``metadata['exported_predict']``; SKIPs otherwise.
+    path is a FAIL naming which path raised. Needs ``X_test``,
+    ``metadata['exported_predict']``, and the in-memory predictions: from
+    ``predict``, or saved as ``y_pred``; SKIPs otherwise.
     """
     name = "export.roundtrip"
     if no_test_rows(context):
