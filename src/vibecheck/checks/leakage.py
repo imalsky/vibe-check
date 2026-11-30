@@ -44,10 +44,14 @@ def normalization(**context: Any) -> CheckResult:
     standard deviation and the std gap is relative to the reference std; the
     entry's distance is the average of the two. The distance of a scaler is
     the largest over its entries, so a leak in one feature is not averaged
-    away by many clean ones, and the details name that entry. Entries whose
-    reference std is within rounding of zero (relative to the mean) are left
-    out. Statistics with NaN or inf raise ``ValueError``, recorded as ERROR.
-    The provided statistics count as a match when the distance is under
+    away by many clean ones, and the details name that entry. An entry that
+    is constant in the training data but varies in the full data is compared
+    on its mean alone, scaled by the full-data std, since a train-only scaler
+    sets its std to 1 or 0 by convention; a held-out shift then shows in the
+    mean. Entries whose reference std is within rounding of zero (relative to
+    the mean) are otherwise left out. Statistics with NaN or inf raise
+    ``ValueError``, recorded as ERROR. The provided statistics count as a
+    match when the distance is under
     ``rtol`` (default ``1e-3``, under each scaler's metadata key). A std
     computed with ddof 0 or 1 both count.
 
@@ -193,6 +197,13 @@ def _judge_scaler(context: dict, key: str, prefix: str, names_key: str):
         return min(per_ddof, key=lambda d: np.nanmax(d) if np.isfinite(d).any() else np.inf)
 
     gap_train, gap_full = gaps(train), gaps(full)
+    # An entry constant in train but varying in the full data has no train scale. Its
+    # mean is compared on the full-data scale, and its std not at all: a train-only
+    # scaler sets such a std to 1 or 0 by convention.
+    mean_full, std_full = full.mean(axis=axes).ravel(), full.std(axis=axes).ravel()
+    lone = ~np.isfinite(gap_train) & varies(std_full, mean_full)
+    mean_gap = np.abs(mean_p - train.mean(axis=axes).ravel()) / np.where(lone, std_full, 1.0)
+    gap_train = np.where(lone, mean_gap, gap_train)
     if not np.isfinite(gap_train).any():
         return "every entry of the statistics is constant"
     d_train, d_full = float(np.nanmax(gap_train)), float(np.nanmax(gap_full))

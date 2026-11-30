@@ -330,3 +330,19 @@ def test_normalization_raises_on_nan_statistics():
             X_train=x_train, X_test=x_test,
             metadata={"normalization": {"mean": x_train.mean(axis=0), "std": std}},
         )
+
+
+def test_normalization_catches_a_full_data_scaler_on_a_feature_constant_in_train():
+    # Feature 1 is 0 throughout train and 4 throughout test: the full-data mean is 2.
+    alternating = np.tile([0.0, 1.0], 50)
+    x_train = np.stack([alternating, np.zeros(100)], axis=1)
+    x_test = np.stack([alternating, np.full(100, 4.0)], axis=1)
+    full = np.concatenate([x_train, x_test])
+
+    def judge(mean, std):
+        meta = {"normalization": {"mean": mean, "std": std}}
+        return leakage.normalization(X_train=x_train, X_test=x_test, metadata=meta).status
+
+    assert judge(full.mean(axis=0), full.std(axis=0)) is vc.Status.FAIL
+    # The train-only scaler, with the usual std of 1 for a constant feature, still passes.
+    assert judge(x_train.mean(axis=0), np.array([x_train[:, 0].std(), 1.0])) is vc.Status.PASS
