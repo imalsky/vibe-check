@@ -24,7 +24,7 @@ pip install -e ".[viz]"
 ```
 
 The core needs only numpy. The `viz` extra adds matplotlib for report figures.
-The distribution is named `vibe-check`; the module you import is `vibecheck`.
+The distribution is named `vibe-check-ml`; the module you import is `vibecheck`.
 
 ## Example
 

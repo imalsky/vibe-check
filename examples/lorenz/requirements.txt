@@ -1,2 +1,2 @@
-# Beyond vibe-check[viz]: the MLP.
+# Beyond vibe-check-ml[viz]: the MLP.
 scikit-learn>=1.3

@@ -1,2 +1,2 @@
-# Beyond vibe-check[viz]: the FNO.
+# Beyond vibe-check-ml[viz]: the FNO.
 torch>=2.0

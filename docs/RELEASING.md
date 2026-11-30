@@ -5,7 +5,7 @@ the PyPI publish, and the Zenodo archive each wait for Isaac.
 
 ## Once, before the first release
 
-1. On PyPI, add a trusted publisher for the project `vibe-check`: owner
+1. On PyPI, add a trusted publisher for the project `vibe-check-ml`: owner
    `imalsky`, repository `vibe-check`, workflow `publish.yml`, environment
    `pypi`. No API token is stored anywhere.
 2. In the GitHub repository settings, create the `pypi` environment.
@@ -13,9 +13,11 @@ the PyPI publish, and the Zenodo archive each wait for Isaac.
    integration. Zenodo archives each GitHub release and mints a DOI; it
    reads `CITATION.cff` for the metadata.
 
-The distribution name `vibe-check` is free on PyPI. The PyPI project
-`vibecheck` (KordingLab, a notebook feedback widget, last released in 2024)
-installs a top-level `vibecheck` package as well, so the two cannot share an
+The distribution is `vibe-check-ml`. PyPI refuses `vibe-check`: it drops
+`-`, `_`, and `.` when it compares names, so `vibe-check` collides with the
+existing project `vibecheck` (KordingLab, a notebook feedback widget, last
+released in 2024). That project installs a top-level `vibecheck` package as
+well, so the two cannot share an
 environment: whichever is installed last overwrites the other's files. The
 import name is kept knowingly.
 
@@ -57,4 +59,4 @@ import name is kept knowingly.
    `report.json` from every example directory, as the proposal promises.
 6. Zenodo mints the DOI from the release. Put it in `CITATION.cff`
    (`doi:`) and in the README's citation line.
-7. Switch the README install section to `pip install vibe-check`.
+7. Switch the README install section to `pip install vibe-check-ml`.
