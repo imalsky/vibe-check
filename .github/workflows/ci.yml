@@ -63,7 +63,7 @@ jobs:
         run: |
           contents=$(tar -tzf dist/*.tar.gz)
           echo "$contents"
-          for forbidden in proposal CLAUDE.md report.html; do
+          for forbidden in proposal CLAUDE.md report.html blog_posts timeline.md docs/progress; do
             if echo "$contents" | grep -qF "$forbidden"; then
               echo "sdist contains forbidden entry: $forbidden" >&2
               exit 1

@@ -62,6 +62,9 @@ Fixes from a review of 0.1.0. Each has a regression test.
   Exact predictions with zero std had failed as "too wide". With the
   default `fail_tol` it SKIPs when 38 values or fewer have a positive std;
   one value had always failed.
+- Packaging: the publish workflow runs the tests and checks that the tag
+  matches the built and imported version before it uploads. The sdist
+  leaves out `blog_posts/`, `timeline.md`, and `docs/progress/`.
 
 ## 0.1.0 (2026-11-30)
 

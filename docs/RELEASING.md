@@ -54,7 +54,8 @@ import name is kept knowingly.
    git push origin main v0.1.0
    ```
 
-   The `publish` workflow builds and uploads to PyPI.
+   The `publish` workflow runs the tests, checks that the tag is `v` plus
+   the package version, builds, and uploads to PyPI.
 5. Create the GitHub release from the tag. Attach `report.html` and
    `report.json` from every example directory, as the proposal promises.
 6. Zenodo mints the DOI from the release. Put it in `CITATION.cff`

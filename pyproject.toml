@@ -49,8 +49,11 @@ packages = ["src/vibecheck"]
 exclude = [
   "/.github",
   "/CLAUDE.md",
+  "/blog_posts",
+  "/docs/progress",
   "/docs/proposal",
   "/examples/*/report.html",
+  "/timeline.md",
 ]
 
 [tool.ruff]
