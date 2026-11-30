@@ -19,7 +19,8 @@ def physical(**context: Any) -> CheckResult:
     - ``positivity`` / ``nonnegative``: values are >= 0.
     - ``bounds``: ``low`` <= values <= ``high``.
     - ``sum`` / ``conservation``: values sum to ``value`` (default 1.0) along
-      ``axis`` (default last), e.g. mass fractions.
+      ``axis`` (default last), e.g. mass fractions. A 1-D output ``(n,)`` is
+      one value per sample, so by default each value is its own sum.
     - ``monotonic`` / ``monotonicity``: values are non-decreasing
       (``increasing=True``, default) or non-increasing along ``axis``.
     - ``symmetry``: values equal their reverse along ``axis``.
@@ -53,6 +54,8 @@ def physical(**context: Any) -> CheckResult:
             "need metadata['constraints'] and predictions (predict with X_test, or y_pred)",
         )
 
+    if y_hat.ndim == 1:
+        y_hat = y_hat[:, None]  # one value per sample; the last axis must not be the samples
     unknown = sorted({str(spec.get("type")) for spec in specs} - set(_TYPES))
     if unknown:
         raise ValueError(

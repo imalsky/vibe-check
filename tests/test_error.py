@@ -210,3 +210,10 @@ def test_pointwise_warns_on_one_weak_channel():
     )
     assert result.status is vc.Status.WARN
     assert "on channel 2" in result.summary
+
+
+def test_pointwise_fails_when_samples_lie_along_the_wrong_axis():
+    y = np.arange(100.0)[:, None]
+    result = error.pointwise(y_test=y, y_pred=y.T.copy())  # (1, 100) against (100, 1)
+    assert result.status is vc.Status.FAIL
+    assert "shape" in result.summary

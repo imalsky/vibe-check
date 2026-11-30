@@ -54,10 +54,11 @@ def pointwise(**context: Any) -> CheckResult:
       -> WARN;
     - otherwise PASS.
 
-    A prediction is reshaped to ``y_test``'s shape only when the two shapes
-    agree after dropping size-1 axes. The baseline is the training mean only
-    when ``y_train`` has the same per-sample shape as ``y_test``; otherwise it
-    is the test-set mean and the details say so. A per-channel table of RMSE
+    A prediction is reshaped to ``y_test``'s shape only when the sample
+    axes match and the other axes agree after dropping size-1 axes. The
+    baseline is the training mean only when ``y_train`` has the same
+    per-sample shape as ``y_test``; otherwise it is the test-set mean and the
+    details say so. A per-channel table of RMSE
     and skill follows (every channel up to 20, else the ten worst by skill).
     A channel whose target is constant has no skill and is left out of the
     verdict.

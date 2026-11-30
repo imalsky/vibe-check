@@ -36,14 +36,20 @@ def skip(name: str, reason: str) -> CheckResult:
 def match_shape(a: np.ndarray, shape: tuple[int, ...]) -> np.ndarray | None:
     """Return ``a`` reshaped to ``shape``, or None when the two layouts differ.
 
-    The reshape is allowed only when the shapes agree after dropping size-1
-    axes: ``(n, 1)`` against ``(n,)`` is accepted, but a transposed ``(C, n)``
-    against ``(n, C)`` is not, even though the sizes match.
+    The sample axis (the first) must match, and the other axes must agree
+    after dropping size-1 axes: ``(n, 1)`` against ``(n,)`` is accepted, but
+    ``(1, n)`` against ``(n, 1)`` and a transposed ``(C, n)`` against
+    ``(n, C)`` are not, even though the sizes match.
     """
     shape = tuple(shape)
     if a.shape == shape:
         return a
-    if _squeezed(a.shape) == _squeezed(shape):
+    if (
+        a.ndim >= 1
+        and len(shape) >= 1
+        and a.shape[0] == shape[0]
+        and _squeezed(a.shape[1:]) == _squeezed(shape[1:])
+    ):
         return a.reshape(shape)
     return None
 

@@ -225,3 +225,10 @@ def test_monotonic_along_a_single_value_still_flags_nan():
         y_pred=np.array([[np.nan]]), metadata={"constraints": [{"type": "monotonic"}]}
     )
     assert result.status is vc.Status.FAIL
+
+
+def test_sum_on_scalar_outputs_is_per_sample_not_across_samples():
+    # Two samples 0.25 and 0.75 sum to 1 across samples, but each must sum to 1 on its own.
+    meta = {"constraints": [{"type": "sum"}]}
+    result = constraints.physical(y_pred=np.array([0.25, 0.75]), metadata=meta)
+    assert result.status is vc.Status.FAIL, result.summary
