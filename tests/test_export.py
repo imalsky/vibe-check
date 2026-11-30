@@ -139,6 +139,7 @@ def test_export_unpacks_mean_and_std_on_both_paths():
 
     result = export.roundtrip(X_test=x, predict=predict, metadata={"exported_predict": predict})
     assert result.status is vc.Status.PASS, result.summary
+    assert "predicted std is not compared" in result.summary
 
 
 def test_export_runs_against_saved_predictions_without_predict():

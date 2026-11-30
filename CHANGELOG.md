@@ -35,7 +35,13 @@ Fixes from a review of 0.1.0. Each has a regression test.
 - `model.determinism` compares a returned predictive std as well as the
   mean, records `warn_frac`, and takes a live baseline when saved
   predictions are passed beside `predict`, so stale saved values are not
-  reported as nondeterminism.
+  reported as nondeterminism; called on its own with `y_pred`, it does the
+  same.
+- Smaller fixes: a scalar split argument is refused; `error.field` SKIPs an
+  output declared not a field before it reports a failed `predict`; the
+  export summary says the predicted std is not compared when the models
+  return one; `leakage.split_overlap` counts the rows it left out when it
+  SKIPs; `calibration.coverage` records how many values had a zero std.
 - A failed `predict` no longer turns a check whose other inputs are missing
   into a FAIL: constraints without `metadata['constraints']`, the error and
   calibration checks without `y_test`, and `speed.inference` without a

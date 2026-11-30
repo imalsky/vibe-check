@@ -98,3 +98,10 @@ def test_determinism_takes_a_live_baseline_beside_saved_predictions():
     report = vc.check(predict, X_test=x, y_pred=stale)
     status = {r.name: r.status for r in report.results}["model.determinism"]
     assert status is vc.Status.PASS
+
+
+def test_determinism_called_on_its_own_with_stale_saved_predictions_takes_a_live_baseline():
+    x = np.random.default_rng(4).normal(size=(30, 2))
+    predict = lambda xx: np.asarray(xx)[:, :1] * 2.0  # noqa: E731
+    result = model.determinism(predict=predict, X_test=x, y_pred=predict(x) + 1.0)
+    assert result.status is vc.Status.PASS

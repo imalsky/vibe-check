@@ -172,6 +172,7 @@ def coverage(**context: Any) -> CheckResult:
         "fraction_beyond_3sigma": beyond,
         "warn_tol": warn_tol,
         "fail_tol": fail_tol,
+        "zero_std_exact_values": float(np.sum(zero)),
     }
     details = (
         f"{beyond:.2%} of values fall beyond 3 sigma, against {nominal_beyond:.2%} "

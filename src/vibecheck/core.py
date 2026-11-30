@@ -526,7 +526,7 @@ def check(
       error.by_input, error.pointwise)
     """
     from . import __version__
-    from ._utils import holds_complex, run_predict, to_numpy  # _utils imports this module
+    from ._utils import _detached, holds_complex, run_predict, to_numpy  # _utils imports this
 
     skip = {skip} if isinstance(skip, str) else set(skip)
     known = {f.check_name for f in _REGISTERED_CHECKS}
@@ -567,6 +567,8 @@ def check(
         "metadata['predicted_std']": metadata.get("predicted_std"), **scalers,
     }
     for label, value in arrays.items():
+        if value is not None and label[0] in "Xy" and np.ndim(_detached(value)) == 0:
+            raise ValueError(f"{label} is a single number; pass one row per sample")
         if value is not None and holds_complex(value):
             raise TypeError(
                 f"{label} holds complex values; vibe-check compares real numbers, so pass "

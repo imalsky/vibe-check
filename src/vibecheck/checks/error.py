@@ -296,12 +296,6 @@ def field(**context: Any) -> CheckResult:
     y_test = get_array(context, "y_test")
     if y_test is None:
         return skip(name, NEED_PREDICTIONS)
-    y_hat, _, error = predictions(context)
-    if error:
-        return predict_failed(name, error)
-    if y_hat is None:
-        return skip(name, NEED_PREDICTIONS)
-
     y_true = y_test
     field_shape = y_true.shape[1:]
     if not cfg.get("is_field", y_true.ndim >= 3):
@@ -311,6 +305,11 @@ def field(**context: Any) -> CheckResult:
             "field; set metadata['error_field']['is_field'] = True if it is one (a 1-D "
             "profile, say)",
         )
+    y_hat, _, error = predictions(context)
+    if error:
+        return predict_failed(name, error)
+    if y_hat is None:
+        return skip(name, NEED_PREDICTIONS)
 
     aligned = match_shape(y_hat, y_true.shape)
     if aligned is None:

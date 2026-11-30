@@ -196,6 +196,7 @@ def test_calibration_zero_std_on_exact_predictions_is_not_too_wide():
     y_pred = np.where(meta["predicted_std"] == 0.0, y, 0.0)
     result = calibration.coverage(X_test=x, y_test=y, y_pred=y_pred, metadata=meta)
     assert result.status is vc.Status.PASS, result.summary
+    assert result.metrics["zero_std_exact_values"] == y.shape[0] // 2
     exact = calibration.coverage(X_test=x, y_test=y, y_pred=y, metadata={"predicted_std": 0.0})
     assert exact.status is vc.Status.SKIP
 

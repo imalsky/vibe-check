@@ -28,12 +28,14 @@ def test_predict_with_no_return_statement_fails_every_check_that_calls_it():
     metadata = {"constraints": [{"type": "positivity"}], "speed": {"min_throughput": 1.0}}
     results = {r.name: r for r in vc.check(predict, metadata=metadata, **_data()).results}
     uses_predict = (
-        "error.pointwise", "error.field", "error.by_input", "calibration.coverage",
+        "error.pointwise", "error.by_input", "calibration.coverage",
         "constraints.physical", "model.determinism", "speed.inference",
     )
     for name in uses_predict:
         assert results[name].status is vc.Status.FAIL, (name, results[name].summary)
         assert "predict returned None" in results[name].summary, results[name].summary
+    # A (n, 1) output is not a field, so error.field has no input of its own to judge.
+    assert results["error.field"].status is vc.Status.SKIP
     assert not [r.name for r in results.values() if r.status is vc.Status.ERROR]
 
 
@@ -146,3 +148,14 @@ def test_complex_objects_in_saved_predictions_are_refused():
     y_pred = np.array([np.complex128(v) for v in data["y_test"][:, 0] + 1e4j], dtype=object)
     with pytest.raises(TypeError, match="y_pred holds complex values"):
         vc.check(y_pred=y_pred[:, None], **data)
+
+
+def test_a_two_item_list_is_one_output_for_two_rows_not_a_mean_and_std():
+    x = np.array([[1.0], [2.0]])
+    report = vc.check(lambda xx: [float(v) for v in np.asarray(xx)[:, 0]], X_test=x, y_test=x)
+    assert {r.name: r.status for r in report.results}["error.pointwise"] is not vc.Status.FAIL
+
+
+def test_scalar_split_arguments_are_refused():
+    with pytest.raises(ValueError, match="y_test is a single number"):
+        vc.check(y_test=1.0, y_pred=1.0)

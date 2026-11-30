@@ -34,9 +34,9 @@ def roundtrip(**context: Any) -> CheckResult:
     cfg = metadata.get("export") or {}
     exported = metadata.get("exported_predict")
     x_test = context.get("X_test")
-    a, _, error = predictions(context)
     if exported is None or x_test is None:
         return skip(name, "need X_test and metadata['exported_predict']")
+    a, _, error = predictions(context)
     if error:
         return predict_failed(name, f"in-memory {error}")
     if a is None:
@@ -47,7 +47,7 @@ def roundtrip(**context: Any) -> CheckResult:
     warn_frac = float(cfg.get("warn_frac", 0.01))
 
     # A (mean, std) return is unpacked as for predict, and the means are compared.
-    b, _, error = run_predict(exported, x_test)
+    b, b_std, error = run_predict(exported, x_test)
     if error:
         return predict_failed(name, f"exported {error}")
 
@@ -86,6 +86,11 @@ def roundtrip(**context: Any) -> CheckResult:
     if frac_fail <= 0.0:
         status = Status.PASS
         summary = f"exported model matches in-memory model (max abs diff {max_abs:.3g})"
+        if b_std is not None:
+            summary = (
+                f"exported predicted means match the in-memory ones (max abs diff "
+                f"{max_abs:.3g}); the predicted std is not compared"
+            )
         action = ""
     elif frac_fail <= warn_frac:
         status = Status.WARN

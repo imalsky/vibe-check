@@ -356,3 +356,10 @@ def test_split_overlap_still_finds_near_duplicates_beside_a_nan_row():
     result = leakage.split_overlap(X_train=x_train, X_test=x_test)
     assert result.status is vc.Status.WARN, result.summary
     assert result.metrics["rows_left_out_nonfinite"] == 1.0
+
+
+def test_split_overlap_skip_counts_the_rows_it_left_out():
+    x_train = np.random.default_rng(1).normal(size=(10, 2))
+    result = leakage.split_overlap(X_train=x_train, X_test=np.full((5, 2), np.nan))
+    assert result.status is vc.Status.SKIP
+    assert "5 row(s) with NaN or inf left out" in result.summary

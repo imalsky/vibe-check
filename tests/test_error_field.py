@@ -256,3 +256,14 @@ def test_field_figures_for_a_single_point_grid_leave_out_the_spectrum():
     result = error.field(y_test=y, y_pred=y, metadata={"make_figures": True})
     assert result.status is vc.Status.PASS
     assert len(result.figures) == 3  # the three maps, and no spectrum without wavenumbers
+
+
+def test_field_declared_not_a_field_skips_even_when_predict_fails():
+    y = np.zeros((20, 8, 8))
+
+    def broken(xx):
+        raise RuntimeError("boom")
+
+    meta = {"error_field": {"is_field": False}}
+    result = error.field(predict=broken, X_test=y, y_test=y, metadata=meta)
+    assert result.status is vc.Status.SKIP

@@ -23,8 +23,9 @@ def determinism(**context: Any) -> CheckResult:
     When ``predict`` returns ``(mean, std)``, the std is compared the same way
     and the worse of the two fractions counts; a std that appears or vanishes
     between calls is a FAIL. The first call is the shared one, unless saved
-    predictions were passed as ``y_pred``: then ``predict`` is called once
-    more for a live baseline, since saved values may come from another run.
+    predictions were passed as ``y_pred`` (or the check is called on its own):
+    then ``predict`` is called once more for a live baseline, since saved
+    values may come from another run.
 
     Verdict: every element within tolerance on both calls -> PASS; a fraction
     differing at or below ``warn_frac`` (default 0.01) -> WARN; more -> FAIL.
@@ -44,7 +45,7 @@ def determinism(**context: Any) -> CheckResult:
     x = np.asarray(x_test)
     if x.ndim == 0 or x.shape[0] == 0:
         return skip(name, "X_test is empty")
-    if "y_pred" in context and not context.get("y_pred_supplied"):
+    if "y_pred" in context and context.get("y_pred_supplied") is False:  # from check()
         first, first_std, error = (
             context["y_pred"], context.get("y_pred_std"), context.get("predict_error")
         )

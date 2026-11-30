@@ -299,7 +299,11 @@ def split_overlap(**context: Any) -> CheckResult:
         raw[key] = x[finite]
     raw = {key: x for key, x in raw.items() if x.shape[0] > 0}
     if len(raw) < 2:
-        return skip(name, "need at least two non-empty splits of X_train / X_val / X_test")
+        n_dropped = sum(dropped.values())
+        note = f" ({n_dropped} row(s) with NaN or inf left out)" if n_dropped else ""
+        return skip(
+            name, f"need at least two non-empty splits of X_train / X_val / X_test{note}"
+        )
 
     ref = raw.get("X_train")
     if ref is None:
