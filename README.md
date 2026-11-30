@@ -75,7 +75,7 @@ right, predicted against true across the whole test set.
 | `distribution.drift` | drift between the train, validation, and test marginals |
 | `error.pointwise` | RMSE and skill per output channel, predicted vs true, residuals |
 | `error.field` | true, predicted, and percent-error maps for spatial fields, and error by wavenumber band |
-| `error.by_input` | where in input space the error concentrates: the worst quantile bin against the rest |
+| `error.by_input` | where in input space the error concentrates: the worst quantile bin, or value of a flag, against the rest |
 | `calibration.coverage` | stated uncertainty vs observed coverage of 1, 2, and 3 sigma intervals, and the tails beyond 3 sigma |
 | `constraints.physical` | conservation, positivity, monotonicity, symmetry, bounds |
 | `model.determinism` | outputs that change between calls or with the batch size: dropout or batch-norm left in training mode |

@@ -109,3 +109,15 @@ def test_by_input_bins_a_flag_by_value_and_finds_its_failing_regime():
     result = error.by_input(X_test=x, y_test=y, y_pred=y_pred)
     assert result.status is vc.Status.FAIL, result.summary
     assert "feature 1 = 1" in result.summary
+
+
+def test_by_input_does_not_judge_a_bin_that_tied_edges_left_nearly_empty():
+    # Ties put two rows alone in the lowest quantile bin; their error alone must not FAIL.
+    col = np.r_[-2.0, -1.9, np.full(91, -1.3), np.full(31, 0.33), np.full(29, 0.82),
+                np.linspace(1.0, 6.0, 10)]
+    y = np.zeros((col.size, 1))
+    y_pred = y + 1.0
+    y_pred[:2] = 100.0
+    result = error.by_input(X_test=col[:, None], y_test=y, y_pred=y_pred)
+    assert result.status is not vc.Status.FAIL, result.summary
+    assert "not judged" in result.details

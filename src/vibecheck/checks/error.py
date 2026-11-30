@@ -516,7 +516,9 @@ def by_input(**context: Any) -> CheckResult:
     RMSE of every other sample. A feature with no more distinct values than
     bins (a flag, a category) is binned by value instead, since its quantile
     edges would tie; a value is judged only when it and the rest each hold at
-    least 20 samples. When the inputs have at least half as many
+    least 20 samples. Tied edges can also leave a quantile bin nearly empty;
+    one with under half its share of rows is not judged. The details count
+    the bins left out. When the inputs have at least half as many
     features as test rows (a field, say), the features are replaced by four
     per-sample summaries: mean, std, min, max.
 
@@ -600,12 +602,14 @@ def by_input(**context: Any) -> CheckResult:
             edges = np.quantile(col, np.linspace(0.0, 1.0, n_bins + 1))
             which = np.clip(np.searchsorted(edges[1:-1], col, side="right"), 0, n_bins - 1)
             bounds = [(float(edges[b]), float(edges[b + 1])) for b in range(n_bins)]
-            min_rows = 1
+            min_rows = max(1, n // (2 * n_bins))  # tied edges can leave a bin a row or two
         best = None
         centers, curve = [], []
+        n_thin = 0
         for b in range(len(bounds)):
             m = which == b
             if m.sum() < min_rows or (~m).sum() < min_rows:  # every row is not a region
+                n_thin += int(0 < m.sum() < min_rows)
                 continue
             rmse_bin = float(np.sqrt(sq[m].mean()))
             rmse_rest = float(np.sqrt(sq[~m].mean()))
@@ -618,6 +622,10 @@ def by_input(**context: Any) -> CheckResult:
             if best is None or ratio > best[0]:
                 best = (ratio, j, *bounds[b], rmse_bin, rmse_rest)
         curves[j] = (centers, curve)
+        if n_thin and j < 20:
+            detail_lines.append(
+                f"- {labels[j]}: {n_thin} bin(s) with fewer than {min_rows} rows not judged"
+            )
         if best is None:
             continue
         if j < 20:
