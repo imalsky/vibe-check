@@ -97,7 +97,7 @@ them:
   `{"mean": X_train.mean(axis=(0, 2, 3)), "std": X_train.std(axis=(0, 2, 3))}`,
   as well as per-gridpoint ones.
 - `error.pointwise` reports RMSE and skill per channel (axis 1) and judges
-  the worst channel; `error.field` pools the channels, draws the worst
+  the worst channel, or the overall skill when that is lower; `error.field` pools the channels, draws the worst
   sample's first channel as true, predicted, and percent-error maps, and
   reports the error in three wavenumber bands.
 - `error.by_input` bins the error by per-sample input summaries (mean, std,

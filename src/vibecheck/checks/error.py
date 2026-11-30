@@ -35,21 +35,21 @@ def pointwise(**context: Any) -> CheckResult:
     Skill is 1 for a perfect surrogate and 0 for one no better than the mean.
 
     Skill is also computed per output channel, and the verdict uses the worst
-    channel. A pooled score is dominated by the channels with the largest
-    values, so a surrogate can score 0.99 overall while one channel, in small
-    units, has no skill at all. Channels are the columns of a ``(n, C)``
-    output and axis 1 of a ``(n, C, H, W)`` output. A ``(n, L)`` output
-    declared a field with ``metadata['error_field']['is_field']`` has no
-    channels, since its columns are grid points, and is judged on the pooled
-    skill.
+    channel, or the overall skill when that is lower. A pooled score is
+    dominated by the channels with the largest values, so a surrogate can
+    score 0.99 overall while one channel, in small units, has no skill at
+    all. Channels are the columns of a ``(n, C)`` output and axis 1 of a
+    ``(n, C, H, W)`` output. A ``(n, L)`` output declared a field with
+    ``metadata['error_field']['is_field']`` has no channels, since its
+    columns are grid points, and is judged on the pooled skill.
 
     Verdict:
 
     - predictions or ``y_test`` with NaN/inf, a shape mismatch, or a raised
       ``predict`` -> FAIL;
     - an RMSE budget ``metadata['error']['max_rmse']`` that is exceeded -> FAIL;
-    - skill at or below zero on any channel (no better than predicting the
-      mean) -> FAIL;
+    - skill at or below zero on any channel or overall (no better than
+      predicting the mean) -> FAIL;
     - skill undefined because the target is constant -> WARN;
     - positive but low skill on any channel (below ``warn_skill``, default 0.5)
       -> WARN;
@@ -59,10 +59,10 @@ def pointwise(**context: Any) -> CheckResult:
     axes match and the other axes agree after dropping size-1 axes. The
     baseline is the training mean only when ``y_train`` has the same
     per-sample shape as ``y_test``; otherwise it is the test-set mean and the
-    details say so. A per-channel table of RMSE
-    and skill follows (every channel up to 20, else the ten worst by skill).
-    A channel whose target is constant has no skill and is left out of the
-    verdict.
+    details say so. A per-channel table of RMSE and skill follows (every
+    channel up to 20, else the ten worst by skill). A channel whose target is
+    constant has no skill of its own; its error still counts through the
+    overall skill, which is why the verdict takes the lower of the two.
 
     Needs ``predict``, ``X_test``, and ``y_test``; SKIPs otherwise. Set
     ``metadata['make_figures'] = True`` for a predicted-vs-true scatter and a
@@ -175,11 +175,15 @@ def pointwise(**context: Any) -> CheckResult:
         if finite.any():
             figures = _pointwise_figures(plt, yt[finite], yp[finite])
 
-    # The verdict uses the worst channel when there are channels, else the pooled skill.
-    if worst_ch is not None:
-        judged, where = float(per_ch_skill[worst_ch]), f" on {channels[worst_ch]}"
-    else:
-        judged, where = skill, ""
+    # The worst channel, unless the pooled skill is lower: a channel with a constant
+    # target has no skill of its own, and only the pooled score sees its error.
+    judged, where, by_channel = skill, "", False
+    if worst_ch is not None and not (np.isfinite(skill) and skill < per_ch_skill[worst_ch]):
+        judged, where, by_channel = (
+            float(per_ch_skill[worst_ch]), f" on {channels[worst_ch]}", True
+        )
+    elif worst_ch is not None:
+        where = " overall"
     action = ""
     if not all_finite:
         status = Status.FAIL
@@ -199,7 +203,7 @@ def pointwise(**context: Any) -> CheckResult:
     elif judged <= 0:
         status = Status.FAIL
         summary = f"no skill{where}: its error is no better than predicting the mean"
-        if where:
+        if by_channel:
             summary += f" (overall skill {skill:.2f})"
         action = _ACTION_NO_SKILL
     elif judged < warn_skill:
@@ -209,7 +213,7 @@ def pointwise(**context: Any) -> CheckResult:
     else:
         status = Status.PASS
         summary = f"RMSE {rmse:.4g}, skill {skill:.2f}"
-        if where:
+        if by_channel:
             summary += f" (worst channel {channels[worst_ch]}, {judged:.2f})"
 
     return CheckResult(
