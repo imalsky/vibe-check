@@ -97,3 +97,15 @@ def test_by_input_names_the_feature_when_told():
     result = error.by_input(X_test=x, y_test=y, predict=lambda xx: y_hat, metadata=meta)
     assert result.status is vc.Status.FAIL
     assert "log10 dt in [" in result.summary
+
+
+def test_by_input_bins_a_flag_by_value_and_finds_its_failing_regime():
+    n = 1000
+    flag = np.zeros(n)
+    flag[::20] = 1.0  # 50 rows with error 100, the rest with error 1
+    x = np.stack([np.arange(n, dtype=float), flag], axis=1)
+    y = np.zeros((n, 1))
+    y_pred = y + np.where(flag[:, None] == 1.0, 100.0, 1.0)
+    result = error.by_input(X_test=x, y_test=y, y_pred=y_pred)
+    assert result.status is vc.Status.FAIL, result.summary
+    assert "feature 1 = 1" in result.summary

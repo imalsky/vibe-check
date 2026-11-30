@@ -513,7 +513,10 @@ def by_input(**context: Any) -> CheckResult:
     check bins the per-sample test error along each input feature into
     ``n_bins`` quantile bins (default 10, fewer so that each bin holds at
     least 20 samples) and finds the bin whose RMSE is furthest above the
-    RMSE of every other sample. When the inputs have at least half as many
+    RMSE of every other sample. A feature with no more distinct values than
+    bins (a flag, a category) is binned by value instead, since its quantile
+    edges would tie; a value is judged only when it and the rest each hold at
+    least 20 samples. When the inputs have at least half as many
     features as test rows (a field, say), the features are replaced by four
     per-sample summaries: mean, std, min, max.
 
@@ -578,7 +581,7 @@ def by_input(**context: Any) -> CheckResult:
         labels, note = names(context, "feature_names", x2.shape[1], "feature")
         if note:
             detail_lines.append(note)
-    n_bins = max(2, min(int(cfg.get("n_bins", 10)), n // 20))
+    n_bins = max(2, min(int(cfg.get("n_bins", 10)), n // _MIN_BIN_ROWS))
     warn_ratio = float(cfg.get("warn_ratio", 2.0))
     fail_ratio = float(cfg.get("fail_ratio", 3.0))
 
@@ -586,13 +589,23 @@ def by_input(**context: Any) -> CheckResult:
     curves = {}
     for j in range(feats.shape[1]):
         col = feats[:, j]
-        edges = np.quantile(col, np.linspace(0.0, 1.0, n_bins + 1))
-        which = np.clip(np.searchsorted(edges[1:-1], col, side="right"), 0, n_bins - 1)
+        values = np.unique(col)
+        if values.size <= n_bins:
+            # A flag or a category: quantile edges would tie and put its values in one
+            # bin, so each value is a bin, judged only with enough rows on both sides.
+            which = np.searchsorted(values, col)
+            bounds = [(float(v), float(v)) for v in values]
+            min_rows = _MIN_BIN_ROWS
+        else:
+            edges = np.quantile(col, np.linspace(0.0, 1.0, n_bins + 1))
+            which = np.clip(np.searchsorted(edges[1:-1], col, side="right"), 0, n_bins - 1)
+            bounds = [(float(edges[b]), float(edges[b + 1])) for b in range(n_bins)]
+            min_rows = 1
         best = None
         centers, curve = [], []
-        for b in range(n_bins):
+        for b in range(len(bounds)):
             m = which == b
-            if not m.any() or m.all():  # a bin holding every row is not a region
+            if m.sum() < min_rows or (~m).sum() < min_rows:  # every row is not a region
                 continue
             rmse_bin = float(np.sqrt(sq[m].mean()))
             rmse_rest = float(np.sqrt(sq[~m].mean()))
@@ -603,13 +616,13 @@ def by_input(**context: Any) -> CheckResult:
             centers.append(float(col[m].mean()))
             curve.append(rmse_bin)
             if best is None or ratio > best[0]:
-                best = (ratio, j, float(edges[b]), float(edges[b + 1]), rmse_bin, rmse_rest)
+                best = (ratio, j, *bounds[b], rmse_bin, rmse_rest)
         curves[j] = (centers, curve)
         if best is None:
             continue
         if j < 20:
             detail_lines.append(
-                f"- {labels[j]}: worst bin [{best[2]:.3g}, {best[3]:.3g}], "
+                f"- {labels[j]}: worst bin {_bin_text(best[2], best[3])}, "
                 f"RMSE {best[4]:.3g}, {best[0]:.1f}x the rest"
             )
         if worst is None or best[0] > worst[0]:
@@ -644,7 +657,7 @@ def by_input(**context: Any) -> CheckResult:
         figures.append(fig)
 
     action = "Add training data in that input region, or state it as outside the valid domain."
-    where = f"{label} in [{low:.3g}, {high:.3g}]"
+    where = f"{label} {_bin_text(low, high)}"
     if ratio > fail_ratio:
         status = Status.FAIL
         summary = f"error concentrates in {where}: RMSE {rmse_bin:.3g}, {ratio:.1f}x the rest"
@@ -663,6 +676,14 @@ def by_input(**context: Any) -> CheckResult:
         name=name, status=status, summary=summary, metrics=metrics,
         details="\n".join(detail_lines), figures=figures, action=action,
     )
+
+
+_MIN_BIN_ROWS = 20  # rows a bin needs for its RMSE to be judged; sets the default bin count
+
+
+def _bin_text(low: float, high: float) -> str:
+    """``= v`` for a single-value bin, else ``in [low, high]``."""
+    return f"= {low:.3g}" if low == high else f"in [{low:.3g}, {high:.3g}]"
 
 
 by_input.check_name = "error.by_input"

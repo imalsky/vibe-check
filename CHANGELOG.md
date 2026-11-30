@@ -47,6 +47,9 @@ Fixes from a review of 0.1.0. Each has a regression test.
   varies in the full data on its mean, scaled by the full-data std. Such a
   feature was left out, so a full-data scaler passed as train-only when a
   held-out split shifted it.
+- `error.by_input` bins a feature with few distinct values (a flag, a
+  category) by value. Its quantile edges tied, so all its values fell in one
+  bin and a regime with 100 times the error passed.
 
 ## 0.1.0 (2026-11-30)
 
