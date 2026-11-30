@@ -44,7 +44,9 @@ def coverage(**context: Any) -> CheckResult:
     for the margin and for correlated features. When ``warn_frac`` and
     ``fail_frac`` (under ``metadata['coverage']``) are not given, WARN is
     three binomial standard deviations above that rate (at least 1%) and FAIL
-    is twice the WARN line (at least 10%).
+    is twice the WARN line (at least 10%). With too few test rows the
+    default WARN line passes 100% and the check SKIPs, unless either
+    threshold is given.
 
     When the leave-one-out rate is above 10%, the envelope cannot tell
     extrapolation from chance (a spatial field, or few rows for many
@@ -103,12 +105,13 @@ def coverage(**context: Any) -> CheckResult:
     else:
         spread = np.sqrt(expected * (1.0 - expected) / max(m, 1))
         warn_frac = max(0.01, expected + 3.0 * float(spread))
-        if warn_frac >= 1.0:
+        if warn_frac >= 1.0 and user_fail is None:
             return skip(
                 name,
                 f"{m} test row(s) are too few to tell extrapolation from chance: iid points "
                 f"leave the envelope {expected:.0%} of the time, so the default warn line "
-                "is above 100%; set metadata['coverage']['warn_frac'] to judge them",
+                "is above 100%; set metadata['coverage']['warn_frac'] or 'fail_frac' "
+                "to judge them",
             )
     if user_fail is not None:
         fail_frac = float(user_fail)
@@ -395,10 +398,15 @@ def drift(**context: Any) -> CheckResult:
     that line with probability 0.001, so half of them crossing by chance has
     probability below 0.002, however the features are correlated.
 
-    With the default thresholds and very few rows, the WARN line can reach
-    1, the largest possible KS distance, and no drift could be detected; such
-    a comparison is left out and named in the details, and when every
-    comparison is left out the check SKIPs. Drift does not by itself mean the
+    With both thresholds at their defaults and very few rows, the WARN line
+    can reach 1, the largest possible KS distance, and no drift could be
+    detected; such a comparison is left out and named in the details, and
+    when every comparison is left out the check SKIPs. A threshold that is
+    given is used as given, however few the rows.
+
+    NaN and inf inputs are left out of each feature's KS distance, and the
+    details count them; the thresholds use the rows a split has for every
+    feature. A split with no finite value for a feature is a FAIL. Drift does not by itself mean the
     surrogate is wrong, but it is often why the coverage and error checks
     then fail. Needs ``X_train`` and at least one of ``X_val`` / ``X_test``;
     SKIPs otherwise. Set ``metadata['make_figures'] = True`` for the KS
@@ -427,16 +435,41 @@ def drift(**context: Any) -> CheckResult:
     if not others:
         return skip(name, "need X_val or X_test with matching feature dimensions")
 
+    # NaN and inf are left out of each feature's KS distance, and the rows a split has
+    # for every feature set its threshold. A feature with no finite value cannot be
+    # compared at all.
     detail_lines = []
+    finite_rows = {}
+    for label, x in {"X_train": x_train, **others}.items():
+        counts = np.isfinite(x).sum(axis=0)
+        if x.shape[0] and (counts == 0).any():
+            j = int(np.argmin(counts))
+            return CheckResult(
+                name=name, status=Status.FAIL,
+                summary=f"{label} has no finite values for {labels[j]}",
+                action="Fix how the inputs are loaded; a feature with no finite value "
+                "cannot be compared.",
+            )
+        finite_rows[label] = int(counts.min()) if counts.size else 0
+        if counts.size and finite_rows[label] < x.shape[0]:
+            detail_lines.append(
+                f"- {label}: {int(x.size - counts.sum())} NaN or inf value(s) left out"
+            )
+    n_train = finite_rows["X_train"]
+
     thresholds, single = {}, {}
     bonferroni = float(np.sqrt(np.log(2.0 * n_feat / _DRIFT_ALPHA) / 2.0))
     uncorrected = float(np.sqrt(np.log(2.0 / _DRIFT_ALPHA) / 2.0))
-    for label, x in list(others.items()):
-        m = x.shape[0]
-        size = float(np.sqrt((n_train + m) / (n_train * m))) if m and n_train else np.inf
+    for label in list(others):
+        m = finite_rows[label]
+        if m == 0 or n_train == 0:
+            detail_lines.append(f"- train vs {label} left out: a split has no rows")
+            del others[label]
+            continue
+        size = float(np.sqrt((n_train + m) / (n_train * m)))
         warn_eff = float(user_warn) if user_warn is not None else max(0.1, bonferroni * size)
         fail_eff = float(user_fail) if user_fail is not None else max(0.2, 2.0 * bonferroni * size)
-        if user_warn is None and warn_eff >= 1.0:
+        if user_warn is None and user_fail is None and warn_eff >= 1.0:
             detail_lines.append(
                 f"- train vs {label} left out: with {n_train} and {m} rows the warn line "
                 f"would be {warn_eff:.2f}, above the largest possible KS distance of 1"

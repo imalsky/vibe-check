@@ -320,3 +320,28 @@ def test_coverage_skips_an_empty_test_split():
     rng = np.random.default_rng(46)
     result = distribution.coverage(X_train=rng.normal(size=(50, 2)), X_test=np.empty((0, 2)))
     assert result.status is vc.Status.SKIP
+
+
+def test_explicit_fail_threshold_is_used_even_with_few_rows():
+    # The default lines would SKIP these comparisons as too small; a given FAIL line judges them.
+    drift = distribution.drift(
+        X_train=np.zeros((2, 1)), X_test=np.ones((2, 1)), metadata={"drift": {"fail_ks": 0.2}}
+    )
+    assert drift.status is vc.Status.FAIL, drift.summary
+    x_train, x_test = np.linspace(0.0, 1.0, 20)[:, None], np.array([[5.0]])
+    assert distribution.coverage(X_train=x_train, X_test=x_test).status is vc.Status.SKIP
+    coverage = distribution.coverage(
+        X_train=x_train, X_test=x_test, metadata={"coverage": {"fail_frac": 0.5}}
+    )
+    assert coverage.status is vc.Status.FAIL, coverage.summary
+
+
+def test_drift_fails_a_feature_with_no_finite_values_and_ignores_scattered_nan():
+    nan = np.full((50, 1), np.nan)
+    assert distribution.drift(X_train=nan, X_test=nan).status is vc.Status.FAIL
+    rng = np.random.default_rng(0)
+    x_train, x_test = rng.normal(size=(500, 2)), rng.normal(size=(500, 2))
+    x_test[::50, 0] = np.nan  # ten missing values in an otherwise identical distribution
+    result = distribution.drift(X_train=x_train, X_test=x_test)
+    assert result.status is vc.Status.PASS, result.summary
+    assert "NaN or inf value(s) left out" in result.details

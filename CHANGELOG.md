@@ -50,6 +50,10 @@ Fixes from a review of 0.1.0. Each has a regression test.
 - `error.by_input` bins a feature with few distinct values (a flag, a
   category) by value. Its quantile edges tied, so all its values fell in one
   bin and a regime with 100 times the error passed.
+- `distribution.drift` and `distribution.coverage` use a given FAIL line
+  even when the default WARN line would SKIP for too few rows. Drift leaves
+  NaN and inf out of each KS distance and FAILs a split with no finite value
+  for a feature; all-NaN splits passed with a KS distance of 0.
 
 ## 0.1.0 (2026-11-30)
 

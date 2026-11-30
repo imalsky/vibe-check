@@ -294,10 +294,11 @@ def want_figures(context: dict[str, Any]):
 def ks_distance(a: np.ndarray, b: np.ndarray) -> float:
     """Two-sample Kolmogorov-Smirnov distance: the largest gap between the two empirical CDFs.
 
-    Returns NaN if either sample is empty.
+    NaN and inf are left out. Returns NaN if either sample has no finite value.
     """
-    a = np.sort(np.asarray(a, dtype=float).ravel())
-    b = np.sort(np.asarray(b, dtype=float).ravel())
+    a = np.asarray(a, dtype=float).ravel()
+    b = np.asarray(b, dtype=float).ravel()
+    a, b = np.sort(a[np.isfinite(a)]), np.sort(b[np.isfinite(b)])
     if a.size == 0 or b.size == 0:
         return float("nan")
     grid = np.concatenate([a, b])
