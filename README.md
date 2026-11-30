@@ -15,16 +15,13 @@ This work is supported by the US Research Software Sustainability Institute
 
 ## Install
 
-The package is not on PyPI yet. Clone the repository and install it in place:
-
 ```
-git clone https://github.com/imalsky/vibe-check.git
-cd vibe-check
-pip install -e ".[viz]"
+pip install "vibe-check-ml[viz]"
 ```
 
 The core needs only numpy. The `viz` extra adds matplotlib for report figures.
 The distribution is named `vibe-check-ml`; the module you import is `vibecheck`.
+To work on the code, clone the repository and run `pip install -e ".[dev,viz]"`.
 
 ## Example
 
