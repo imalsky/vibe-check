@@ -2,7 +2,7 @@
 
 Overall: **WARN** (11 of 12 checks ran, 1 skipped)
 
-vibecheck 0.1.0; numpy 2.5.5; Python 3.12.14; Darwin arm64; 2026-11-30; rows: train 700, val 150, test 150; input (64,), output (64,)
+vibecheck 0.1.1; numpy 2.5.5; Python 3.12.14; Darwin arm64; 2026-11-30; rows: train 700, val 150, test 150; input (64,), output (64,)
 
 | check | status | summary |
 | --- | --- | --- |
@@ -16,15 +16,15 @@ vibecheck 0.1.0; numpy 2.5.5; Python 3.12.14; Darwin arm64; 2026-11-30; rows: tr
 | error.by_input | PASS | error is spread evenly across the inputs (worst bin 1.5x the rest, overall RMSE 0.00157) |
 | model.determinism | PASS | predict is repeatable and independent of the batch size |
 | export.roundtrip | PASS | exported model matches in-memory model (max abs diff 0) |
-| speed.inference | PASS | within budget: 9.32e+03 samples/s in batches of 150, 0.000279 s for one input |
-| constraints.physical | SKIP | skipped: need metadata['constraints'] and predictions (predict with X_test, or y_pred) |
+| speed.inference | PASS | within budget: 1.08e+04 samples/s in batches of 150, 0.000252 s for one input |
+| constraints.physical | SKIP | skipped: need metadata['constraints'] and predictions |
 
 ## calibration.coverage - WARN
 coverage gap 0.09 above the warn tolerance, intervals too wide at 1 sigma but too narrow in the tails (2.2% beyond 3 sigma)
 
 Next: The errors are heavier-tailed than a Gaussian, so rescaling the std cannot fix both; calibrate the intervals per quantile on validation residuals (conformal prediction) instead.
 
-Assumes: The predicted std describes a Gaussian interval around the mean, and every output value counts equally.
+Assumes: The predicted std describes a Gaussian interval around the mean, and every output value with a positive std counts equally.
 
 - `empirical_coverage_1sigma`: 0.775
 - `empirical_coverage_2sigma`: 0.9382
@@ -36,6 +36,7 @@ Assumes: The predicted std describes a Gaussian interval around the mean, and ev
 - `fraction_beyond_3sigma`: 0.02198
 - `warn_tol`: 0.07
 - `fail_tol`: 0.15
+- `zero_std_exact_values`: 0
 
 2.20% of values fall beyond 3 sigma, against 0.27% for a Gaussian.
 
@@ -62,6 +63,7 @@ Assumes: Rows are independent samples; related rows that are not near-identical,
 - `near_duplicate_rows`: 0
 - `min_standardized_distance`: 0.1786
 - `atol`: 0.001
+- `rows_left_out_nonfinite`: 0
 
 - X_train vs X_val: 0 exact, 0 near-duplicate rows
 - X_train vs X_test: 0 exact, 0 near-duplicate rows
@@ -188,6 +190,7 @@ Assumes: Repeat calls in this process stand in for repeat runs; differences acro
 
 - `atol`: 0.0001
 - `rtol`: 0.001
+- `warn_frac`: 0.01
 - `repeat_fraction_mismatched`: 0
 - `repeat_max_abs_difference`: 0
 - `batch_fraction_mismatched`: 0
@@ -203,20 +206,21 @@ Assumes: The exported callable takes the same raw inputs as predict and applies 
 - `fraction_mismatched`: 0
 - `atol`: 0.0001
 - `rtol`: 0.001
+- `warn_frac`: 0.01
 
 ## speed.inference - PASS
-within budget: 9.32e+03 samples/s in batches of 150, 0.000279 s for one input
+within budget: 1.08e+04 samples/s in batches of 150, 0.000252 s for one input
 
 Assumes: Timings hold for this machine, this load, and these batch sizes only.
 
-- `median_batch_seconds`: 0.01609
-- `throughput_samples_per_s`: 9320
-- `batch_seconds_per_sample`: 0.0001073
-- `latency_single_s`: 0.0002788
+- `median_batch_seconds`: 0.01391
+- `throughput_samples_per_s`: 1.079e+04
+- `batch_seconds_per_sample`: 9.271e-05
+- `latency_single_s`: 0.0002518
 - `n_samples`: 150
 - `min_throughput`: 100
 
 Timed on arm64, Darwin, Python 3.12.14: median of 3 call(s) after 1 warmup call(s), each on all 150 rows and on one row.
 
 ## constraints.physical - SKIP
-skipped: need metadata['constraints'] and predictions (predict with X_test, or y_pred)
+skipped: need metadata['constraints'] and predictions

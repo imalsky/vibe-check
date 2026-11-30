@@ -2,7 +2,7 @@
 
 Overall: **WARN** (12 of 12 checks ran)
 
-vibecheck 0.1.0; numpy 2.5.5; Python 3.12.14; Darwin arm64; 2026-11-30; rows: train 400, val 100, test 100; input (32, 32), output (32, 32)
+vibecheck 0.1.1; numpy 2.5.5; Python 3.12.14; Darwin arm64; 2026-11-30; rows: train 400, val 100, test 100; input (32, 32), output (32, 32)
 
 | check | status | summary |
 | --- | --- | --- |
@@ -17,14 +17,14 @@ vibecheck 0.1.0; numpy 2.5.5; Python 3.12.14; Darwin arm64; 2026-11-30; rows: tr
 | constraints.physical | PASS | all declared physical constraints satisfied |
 | model.determinism | PASS | predict is repeatable and independent of the batch size |
 | export.roundtrip | PASS | exported model matches in-memory model (max abs diff 0) |
-| speed.inference | PASS | within budget: 1.72e+03 samples/s in batches of 100, 0.00139 s for one input |
+| speed.inference | PASS | within budget: 1.6e+03 samples/s in batches of 100, 0.00147 s for one input |
 
 ## calibration.coverage - WARN
 intervals hold in the bulk (coverage gap 0.02), but 0.8% of values fall beyond 3 sigma against 0.27%: the tails are too narrow
 
 Next: The errors are heavier-tailed than a Gaussian, so rescaling the std cannot fix both; calibrate the intervals per quantile on validation residuals (conformal prediction) instead.
 
-Assumes: The predicted std describes a Gaussian interval around the mean, and every output value counts equally.
+Assumes: The predicted std describes a Gaussian interval around the mean, and every output value with a positive std counts equally.
 
 - `empirical_coverage_1sigma`: 0.7027
 - `empirical_coverage_2sigma`: 0.9468
@@ -36,6 +36,7 @@ Assumes: The predicted std describes a Gaussian interval around the mean, and ev
 - `fraction_beyond_3sigma`: 0.007695
 - `warn_tol`: 0.07
 - `fail_tol`: 0.15
+- `zero_std_exact_values`: 0
 
 0.77% of values fall beyond 3 sigma, against 0.27% for a Gaussian.
 
@@ -62,6 +63,7 @@ Assumes: Rows are independent samples; related rows that are not near-identical,
 - `near_duplicate_rows`: 0
 - `min_standardized_distance`: 0.5529
 - `atol`: 0.001
+- `rows_left_out_nonfinite`: 0
 
 - X_train vs X_val: 0 exact, 0 near-duplicate rows
 - X_train vs X_test: 0 exact, 0 near-duplicate rows
@@ -182,6 +184,7 @@ Assumes: Repeat calls in this process stand in for repeat runs; differences acro
 
 - `atol`: 0.0001
 - `rtol`: 0.001
+- `warn_frac`: 0.01
 - `repeat_fraction_mismatched`: 0
 - `repeat_max_abs_difference`: 0
 - `batch_fraction_mismatched`: 0
@@ -197,16 +200,17 @@ Assumes: The exported callable takes the same raw inputs as predict and applies 
 - `fraction_mismatched`: 0
 - `atol`: 0.0001
 - `rtol`: 0.001
+- `warn_frac`: 0.01
 
 ## speed.inference - PASS
-within budget: 1.72e+03 samples/s in batches of 100, 0.00139 s for one input
+within budget: 1.6e+03 samples/s in batches of 100, 0.00147 s for one input
 
 Assumes: Timings hold for this machine, this load, and these batch sizes only.
 
-- `median_batch_seconds`: 0.05814
-- `throughput_samples_per_s`: 1720
-- `batch_seconds_per_sample`: 0.0005814
-- `latency_single_s`: 0.001394
+- `median_batch_seconds`: 0.06233
+- `throughput_samples_per_s`: 1604
+- `batch_seconds_per_sample`: 0.0006233
+- `latency_single_s`: 0.001474
 - `n_samples`: 100
 - `min_throughput`: 100
 

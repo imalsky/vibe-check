@@ -2,7 +2,7 @@
 
 Overall: **WARN** (10 of 12 checks ran, 2 skipped)
 
-vibecheck 0.1.0; numpy 2.5.5; Python 3.12.14; Darwin arm64; 2026-11-30; rows: train 5000, val 1294, test 1688; input (3,), output (18,)
+vibecheck 0.1.1; numpy 2.5.5; Python 3.12.14; Darwin arm64; 2026-11-30; rows: train 5000, val 1294, test 1688; input (3,), output (18,)
 
 | check | status | summary |
 | --- | --- | --- |
@@ -15,9 +15,9 @@ vibecheck 0.1.0; numpy 2.5.5; Python 3.12.14; Darwin arm64; 2026-11-30; rows: tr
 | error.by_input | PASS | error is spread evenly across the inputs (worst bin 1.6x the rest, overall RMSE 0.156) |
 | model.determinism | PASS | predict is repeatable and independent of the batch size |
 | export.roundtrip | PASS | exported model matches in-memory model (max abs diff 2.9e-06) |
-| speed.inference | PASS | within budget: 1.28e+06 samples/s in batches of 1688, 3.95e-05 s for one input |
+| speed.inference | PASS | within budget: 1.29e+06 samples/s in batches of 1688, 3.72e-05 s for one input |
 | error.field | SKIP | skipped: output with per-sample shape (18,) is not treated as a spatial field; set metadata['error_field']['is_field'] = True if it is one (a 1-D profile, say) |
-| constraints.physical | SKIP | skipped: need metadata['constraints'] and predictions (predict with X_test, or y_pred) |
+| constraints.physical | SKIP | skipped: need metadata['constraints'] and predictions |
 
 ## distribution.drift - WARN
 moderate marginal drift (max KS 0.12, warn line 0.10) vs X_val at x; 67% of features shifted
@@ -44,7 +44,7 @@ coverage gap 0.08 above the warn tolerance, intervals too wide at 1 sigma but to
 
 Next: The errors are heavier-tailed than a Gaussian, so rescaling the std cannot fix both; calibrate the intervals per quantile on validation residuals (conformal prediction) instead.
 
-Assumes: The predicted std describes a Gaussian interval around the mean, and every output value counts equally.
+Assumes: The predicted std describes a Gaussian interval around the mean, and every output value with a positive std counts equally.
 
 - `empirical_coverage_1sigma`: 0.7602
 - `empirical_coverage_2sigma`: 0.9576
@@ -56,6 +56,7 @@ Assumes: The predicted std describes a Gaussian interval around the mean, and ev
 - `fraction_beyond_3sigma`: 0.01363
 - `warn_tol`: 0.07
 - `fail_tol`: 0.15
+- `zero_std_exact_values`: 0
 
 1.36% of values fall beyond 3 sigma, against 0.27% for a Gaussian.
 
@@ -82,6 +83,7 @@ Assumes: Rows are independent samples; related rows that are not near-identical,
 - `near_duplicate_rows`: 0
 - `min_standardized_distance`: 0.002892
 - `atol`: 0.001
+- `rows_left_out_nonfinite`: 0
 
 - X_train vs X_val: 0 exact, 0 near-duplicate rows
 - X_train vs X_test: 0 exact, 0 near-duplicate rows
@@ -171,6 +173,7 @@ Assumes: Repeat calls in this process stand in for repeat runs; differences acro
 
 - `atol`: 0.0001
 - `rtol`: 0.001
+- `warn_frac`: 0.01
 - `repeat_fraction_mismatched`: 0
 - `repeat_max_abs_difference`: 0
 - `batch_fraction_mismatched`: 0
@@ -186,16 +189,17 @@ Assumes: The exported callable takes the same raw inputs as predict and applies 
 - `fraction_mismatched`: 0
 - `atol`: 0.0001
 - `rtol`: 0.001
+- `warn_frac`: 0.01
 
 ## speed.inference - PASS
-within budget: 1.28e+06 samples/s in batches of 1688, 3.95e-05 s for one input
+within budget: 1.29e+06 samples/s in batches of 1688, 3.72e-05 s for one input
 
 Assumes: Timings hold for this machine, this load, and these batch sizes only.
 
-- `median_batch_seconds`: 0.001316
-- `throughput_samples_per_s`: 1.283e+06
-- `batch_seconds_per_sample`: 7.796e-07
-- `latency_single_s`: 3.95e-05
+- `median_batch_seconds`: 0.001313
+- `throughput_samples_per_s`: 1.286e+06
+- `batch_seconds_per_sample`: 7.776e-07
+- `latency_single_s`: 3.717e-05
 - `n_samples`: 1688
 - `min_throughput`: 10000
 
@@ -205,4 +209,4 @@ Timed on arm64, Darwin, Python 3.12.14: median of 3 call(s) after 1 warmup call(
 skipped: output with per-sample shape (18,) is not treated as a spatial field; set metadata['error_field']['is_field'] = True if it is one (a 1-D profile, say)
 
 ## constraints.physical - SKIP
-skipped: need metadata['constraints'] and predictions (predict with X_test, or y_pred)
+skipped: need metadata['constraints'] and predictions

@@ -8,9 +8,9 @@
     "error": 0
   },
   "run": {
-    "vibecheck": "0.1.0",
+    "vibecheck": "0.1.1",
     "numpy": "2.5.5",
-    "timestamp": "2026-11-30T19:11:32Z",
+    "timestamp": "2026-11-30T22:01:50Z",
     "splits": {
       "train": 4452,
       "val": 954,
@@ -52,8 +52,9 @@
       "metrics": {
         "exact_duplicate_rows": 0.0,
         "near_duplicate_rows": 1401.0,
-        "min_standardized_distance": 9.306721736502698e-08,
-        "atol": 0.001
+        "min_standardized_distance": 9.306721720321215e-08,
+        "atol": 0.001,
+        "rows_left_out_nonfinite": 0.0
       },
       "details": "- X_train vs X_val: 0 exact, 603 near-duplicate rows\n- X_train vs X_test: 0 exact, 617 near-duplicate rows\n- X_val vs X_test: 0 exact, 181 near-duplicate rows\n- note: exact duplicates were counted on every row; the near-duplicate search used at most 3000 rows per split"
     },
@@ -172,6 +173,7 @@
       "metrics": {
         "atol": 0.0001,
         "rtol": 0.001,
+        "warn_frac": 0.01,
         "repeat_fraction_mismatched": 0.0,
         "repeat_max_abs_difference": 0.0,
         "batch_fraction_mismatched": 0.0,
@@ -190,21 +192,22 @@
         "max_rel_difference": 2.400788804231457e-06,
         "fraction_mismatched": 0.0,
         "atol": 0.0001,
-        "rtol": 0.001
+        "rtol": 0.001,
+        "warn_frac": 0.01
       },
       "details": ""
     },
     {
       "name": "speed.inference",
       "status": "pass",
-      "summary": "within budget: 2.46e+06 samples/s in batches of 954, 3.34e-05 s for one input",
+      "summary": "within budget: 2.42e+06 samples/s in batches of 954, 3.37e-05 s for one input",
       "action": "",
       "assumes": "Timings hold for this machine, this load, and these batch sizes only.",
       "metrics": {
-        "median_batch_seconds": 0.00038787499943282455,
-        "throughput_samples_per_s": 2459555.2726909425,
-        "batch_seconds_per_sample": 4.065775675396484e-07,
-        "latency_single_s": 3.337499947519973e-05,
+        "median_batch_seconds": 0.00039370800368487835,
+        "throughput_samples_per_s": 2423115.5858430965,
+        "batch_seconds_per_sample": 4.12691827761927e-07,
+        "latency_single_s": 3.374999505467713e-05,
         "n_samples": 954.0,
         "min_throughput": 10000.0
       },

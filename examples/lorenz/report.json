@@ -8,9 +8,9 @@
     "error": 0
   },
   "run": {
-    "vibecheck": "0.1.0",
+    "vibecheck": "0.1.1",
     "numpy": "2.5.5",
-    "timestamp": "2026-11-30T19:11:37Z",
+    "timestamp": "2026-11-30T22:01:52Z",
     "splits": {
       "train": 5000,
       "val": 1294,
@@ -53,7 +53,8 @@
         "exact_duplicate_rows": 0.0,
         "near_duplicate_rows": 0.0,
         "min_standardized_distance": 0.002892369755341309,
-        "atol": 0.001
+        "atol": 0.001,
+        "rows_left_out_nonfinite": 0.0
       },
       "details": "- X_train vs X_val: 0 exact, 0 near-duplicate rows\n- X_train vs X_test: 0 exact, 0 near-duplicate rows\n- X_val vs X_test: 0 exact, 0 near-duplicate rows\n- note: exact duplicates were counted on every row; the near-duplicate search used at most 3000 rows per split"
     },
@@ -143,7 +144,7 @@
       "status": "warn",
       "summary": "coverage gap 0.08 above the warn tolerance, intervals too wide at 1 sigma but too narrow in the tails (1.4% beyond 3 sigma)",
       "action": "The errors are heavier-tailed than a Gaussian, so rescaling the std cannot fix both; calibrate the intervals per quantile on validation residuals (conformal prediction) instead.",
-      "assumes": "The predicted std describes a Gaussian interval around the mean, and every output value counts equally.",
+      "assumes": "The predicted std describes a Gaussian interval around the mean, and every output value with a positive std counts equally.",
       "metrics": {
         "empirical_coverage_1sigma": 0.7602356503422855,
         "empirical_coverage_2sigma": 0.9576092680358084,
@@ -154,14 +155,15 @@
         "max_abs_coverage_deviation": 0.07754615820519961,
         "fraction_beyond_3sigma": 0.013625592417061612,
         "warn_tol": 0.07,
-        "fail_tol": 0.15
+        "fail_tol": 0.15,
+        "zero_std_exact_values": 0.0
       },
       "details": "1.36% of values fall beyond 3 sigma, against 0.27% for a Gaussian."
     },
     {
       "name": "constraints.physical",
       "status": "skip",
-      "summary": "skipped: need metadata['constraints'] and predictions (predict with X_test, or y_pred)",
+      "summary": "skipped: need metadata['constraints'] and predictions",
       "action": "",
       "assumes": "",
       "metrics": {},
@@ -176,6 +178,7 @@
       "metrics": {
         "atol": 0.0001,
         "rtol": 0.001,
+        "warn_frac": 0.01,
         "repeat_fraction_mismatched": 0.0,
         "repeat_max_abs_difference": 0.0,
         "batch_fraction_mismatched": 0.0,
@@ -194,21 +197,22 @@
         "max_rel_difference": 0.00038278654729542044,
         "fraction_mismatched": 0.0,
         "atol": 0.0001,
-        "rtol": 0.001
+        "rtol": 0.001,
+        "warn_frac": 0.01
       },
       "details": ""
     },
     {
       "name": "speed.inference",
       "status": "pass",
-      "summary": "within budget: 1.28e+06 samples/s in batches of 1688, 3.95e-05 s for one input",
+      "summary": "within budget: 1.29e+06 samples/s in batches of 1688, 3.72e-05 s for one input",
       "action": "",
       "assumes": "Timings hold for this machine, this load, and these batch sizes only.",
       "metrics": {
-        "median_batch_seconds": 0.0013159160007489845,
-        "throughput_samples_per_s": 1282756.6493904134,
-        "batch_seconds_per_sample": 7.795710904911046e-07,
-        "latency_single_s": 3.9500002458225936e-05,
+        "median_batch_seconds": 0.001312542000960093,
+        "throughput_samples_per_s": 1286054.0834238208,
+        "batch_seconds_per_sample": 7.77572275450292e-07,
+        "latency_single_s": 3.716700302902609e-05,
         "n_samples": 1688.0,
         "min_throughput": 10000.0
       },

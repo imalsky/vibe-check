@@ -28,7 +28,7 @@ img{max-width:100%;height:auto;}
 <body>
 <h1>vibe-check report: Robertson state-to-state MLP</h1>
 <p>Overall: <span class="status st-warn">WARN</span> (10 of 12 checks ran, 2 skipped)</p>
-<p class="run">vibecheck 0.1.0; numpy 2.5.5; Python 3.12.14; Darwin arm64; 2026-11-30; rows: train 4452, val 954, test 954; input (4,), output (3,)</p>
+<p class="run">vibecheck 0.1.1; numpy 2.5.5; Python 3.12.14; Darwin arm64; 2026-11-30; rows: train 4452, val 954, test 954; input (4,), output (3,)</p>
 <table class="overview">
 <tr><th>check</th><th>status</th><th>summary</th></tr>
 <tr><td><a href="#check-leakage-split-overlap">leakage.split_overlap</a></td><td><span class="status st-warn">WARN</span></td><td>1401 near-duplicate row(s) across splits (standardized distance &lt; 0.001)</td></tr>
@@ -40,7 +40,7 @@ img{max-width:100%;height:auto;}
 <tr><td><a href="#check-constraints-physical">constraints.physical</a></td><td><span class="status st-pass">PASS</span></td><td>all declared physical constraints satisfied</td></tr>
 <tr><td><a href="#check-model-determinism">model.determinism</a></td><td><span class="status st-pass">PASS</span></td><td>predict is repeatable and independent of the batch size</td></tr>
 <tr><td><a href="#check-export-roundtrip">export.roundtrip</a></td><td><span class="status st-pass">PASS</span></td><td>exported model matches in-memory model (max abs diff 6.56e-08)</td></tr>
-<tr><td><a href="#check-speed-inference">speed.inference</a></td><td><span class="status st-pass">PASS</span></td><td>within budget: 2.46e+06 samples/s in batches of 954, 3.34e-05 s for one input</td></tr>
+<tr><td><a href="#check-speed-inference">speed.inference</a></td><td><span class="status st-pass">PASS</span></td><td>within budget: 2.42e+06 samples/s in batches of 954, 3.37e-05 s for one input</td></tr>
 <tr><td><a href="#check-error-field">error.field</a></td><td><span class="status st-skip">SKIP</span></td><td>skipped: output with per-sample shape (3,) is not treated as a spatial field; set metadata[&#x27;error_field&#x27;][&#x27;is_field&#x27;] = True if it is one (a 1-D profile, say)</td></tr>
 <tr><td><a href="#check-calibration-coverage">calibration.coverage</a></td><td><span class="status st-skip">SKIP</span></td><td>skipped: no predicted uncertainty (return (mean, std) or set metadata[&#x27;predicted_std&#x27;])</td></tr>
 </table>
@@ -54,6 +54,7 @@ img{max-width:100%;height:auto;}
 <li>near_duplicate_rows: 1401</li>
 <li>min_standardized_distance: 9.307e-08</li>
 <li>atol: 0.001</li>
+<li>rows_left_out_nonfinite: 0</li>
 </ul>
 <p class="details">- X_train vs X_val: 0 exact, 603 near-duplicate rows
 - X_train vs X_test: 0 exact, 617 near-duplicate rows
@@ -174,6 +175,7 @@ The warn line 0.100 is the KS critical value corrected for 4 feature(s) and thes
 <ul class="metrics">
 <li>atol: 0.0001</li>
 <li>rtol: 0.001</li>
+<li>warn_frac: 0.01</li>
 <li>repeat_fraction_mismatched: 0</li>
 <li>repeat_max_abs_difference: 0</li>
 <li>batch_fraction_mismatched: 0</li>
@@ -190,17 +192,18 @@ The warn line 0.100 is the KS critical value corrected for 4 feature(s) and thes
 <li>fraction_mismatched: 0</li>
 <li>atol: 0.0001</li>
 <li>rtol: 0.001</li>
+<li>warn_frac: 0.01</li>
 </ul>
 </section>
 <section class="check" id="check-speed-inference">
 <h2>speed.inference <span class="status st-pass">PASS</span></h2>
-<p>within budget: 2.46e+06 samples/s in batches of 954, 3.34e-05 s for one input</p>
+<p>within budget: 2.42e+06 samples/s in batches of 954, 3.37e-05 s for one input</p>
 <p class="assumes">Assumes: Timings hold for this machine, this load, and these batch sizes only.</p>
 <ul class="metrics">
-<li>median_batch_seconds: 0.0003879</li>
-<li>throughput_samples_per_s: 2.46e+06</li>
-<li>batch_seconds_per_sample: 4.066e-07</li>
-<li>latency_single_s: 3.337e-05</li>
+<li>median_batch_seconds: 0.0003937</li>
+<li>throughput_samples_per_s: 2.423e+06</li>
+<li>batch_seconds_per_sample: 4.127e-07</li>
+<li>latency_single_s: 3.375e-05</li>
 <li>n_samples: 954</li>
 <li>min_throughput: 10000</li>
 </ul>

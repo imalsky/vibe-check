@@ -2,7 +2,7 @@
 
 Overall: **WARN** (10 of 12 checks ran, 2 skipped)
 
-vibecheck 0.1.0; numpy 2.5.5; Python 3.12.14; Darwin arm64; 2026-11-30; rows: train 4452, val 954, test 954; input (4,), output (3,)
+vibecheck 0.1.1; numpy 2.5.5; Python 3.12.14; Darwin arm64; 2026-11-30; rows: train 4452, val 954, test 954; input (4,), output (3,)
 
 | check | status | summary |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ vibecheck 0.1.0; numpy 2.5.5; Python 3.12.14; Darwin arm64; 2026-11-30; rows: tr
 | constraints.physical | PASS | all declared physical constraints satisfied |
 | model.determinism | PASS | predict is repeatable and independent of the batch size |
 | export.roundtrip | PASS | exported model matches in-memory model (max abs diff 6.56e-08) |
-| speed.inference | PASS | within budget: 2.46e+06 samples/s in batches of 954, 3.34e-05 s for one input |
+| speed.inference | PASS | within budget: 2.42e+06 samples/s in batches of 954, 3.37e-05 s for one input |
 | error.field | SKIP | skipped: output with per-sample shape (3,) is not treated as a spatial field; set metadata['error_field']['is_field'] = True if it is one (a 1-D profile, say) |
 | calibration.coverage | SKIP | skipped: no predicted uncertainty (return (mean, std) or set metadata['predicted_std']) |
 
@@ -30,6 +30,7 @@ Assumes: Rows are independent samples; related rows that are not near-identical,
 - `near_duplicate_rows`: 1401
 - `min_standardized_distance`: 9.307e-08
 - `atol`: 0.001
+- `rows_left_out_nonfinite`: 0
 
 - X_train vs X_val: 0 exact, 603 near-duplicate rows
 - X_train vs X_test: 0 exact, 617 near-duplicate rows
@@ -154,6 +155,7 @@ Assumes: Repeat calls in this process stand in for repeat runs; differences acro
 
 - `atol`: 0.0001
 - `rtol`: 0.001
+- `warn_frac`: 0.01
 - `repeat_fraction_mismatched`: 0
 - `repeat_max_abs_difference`: 0
 - `batch_fraction_mismatched`: 0
@@ -169,16 +171,17 @@ Assumes: The exported callable takes the same raw inputs as predict and applies 
 - `fraction_mismatched`: 0
 - `atol`: 0.0001
 - `rtol`: 0.001
+- `warn_frac`: 0.01
 
 ## speed.inference - PASS
-within budget: 2.46e+06 samples/s in batches of 954, 3.34e-05 s for one input
+within budget: 2.42e+06 samples/s in batches of 954, 3.37e-05 s for one input
 
 Assumes: Timings hold for this machine, this load, and these batch sizes only.
 
-- `median_batch_seconds`: 0.0003879
-- `throughput_samples_per_s`: 2.46e+06
-- `batch_seconds_per_sample`: 4.066e-07
-- `latency_single_s`: 3.337e-05
+- `median_batch_seconds`: 0.0003937
+- `throughput_samples_per_s`: 2.423e+06
+- `batch_seconds_per_sample`: 4.127e-07
+- `latency_single_s`: 3.375e-05
 - `n_samples`: 954
 - `min_throughput`: 10000
 
