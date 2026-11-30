@@ -124,8 +124,12 @@ def subsample_rows(n: int, cap: int, rng: np.random.Generator) -> np.ndarray:
 
 
 def no_test_rows(context: dict[str, Any]) -> bool:
-    """True when ``X_test``, ``y_test``, or ``y_pred`` was given with zero rows."""
-    for key in ("X_test", "y_test", "y_pred"):
+    """True when ``X_test`` or ``y_test`` was given with zero rows.
+
+    Saved predictions do not count: an empty ``y_pred`` beside a non-empty
+    test split is a shape mismatch, not an empty split.
+    """
+    for key in ("X_test", "y_test"):
         value = context.get(key)
         if value is not None and np.ndim(value) >= 1 and np.shape(value)[0] == 0:
             return True

@@ -161,6 +161,7 @@ def _judge_scaler(context: dict, key: str, prefix: str, names_key: str):
         for split in ("val", "test")
         if context.get(f"{prefix}_{split}") is not None
     ]
+    held_out = [h for h in held_out if h.shape[:1] != (0,)]  # an empty split adds nothing
     if not held_out:
         return f"no {prefix}_val or {prefix}_test to compare against"
     if train.ndim == 1:

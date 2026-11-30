@@ -261,9 +261,10 @@ def test_empty_test_split_skips_the_test_row_checks_and_never_calls_predict():
     rng = np.random.default_rng(0)
     train, empty = rng.normal(size=(30, 8, 8)), np.zeros((0, 8, 8))
 
+    batch_sizes = []
+
     def predict(x):
-        if len(x) == 0:
-            raise AssertionError("predict was called on an empty batch")
+        batch_sizes.append(len(x))
         return np.asarray(x)
 
     meta = {"constraints": [{"type": "positivity"}], "exported_predict": predict,
@@ -279,3 +280,13 @@ def test_empty_test_split_skips_the_test_row_checks_and_never_calls_predict():
         for name in test_row_checks:
             assert statuses[name] is vc.Status.SKIP, (kwargs.keys(), name, statuses[name])
         assert statuses["leakage.split_overlap"] is not vc.Status.ERROR
+    assert 0 not in batch_sizes, "predict was called on an empty batch"
+    # Empty saved predictions beside a non-empty test split are a mismatch, not an empty split.
+    report = vc.check(X_train=train, X_test=train, y_test=train, y_pred=empty)
+    statuses = {r.name: r.status for r in report.results}
+    assert statuses["error.pointwise"] is vc.Status.FAIL
+    assert statuses["distribution.coverage"] is not vc.Status.SKIP
+    # A scaler cannot be judged against an empty held-out split.
+    meta = {"normalization": {"mean": train.mean(axis=0), "std": train.std(axis=0)}}
+    report = vc.check(X_train=train, X_test=empty, metadata=meta)
+    assert {r.name: r.status for r in report.results}["leakage.normalization"] is vc.Status.SKIP

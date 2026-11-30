@@ -52,6 +52,8 @@ def physical(**context: Any) -> CheckResult:
     y_hat, _, error = predictions(context)
     if error:
         return predict_failed(name, error)
+    if y_hat is not None and y_hat.shape[:1] == (0,):
+        return skip(name, "no test rows")
     if y_hat is None:
         return skip(
             name,
