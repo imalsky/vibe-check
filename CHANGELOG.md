@@ -28,6 +28,10 @@ Fixes from a review of 0.1.0. Each has a regression test.
 - Predictions are aligned with `y_test` only when the sample axes match:
   `(1, n)` no longer passes against `(n, 1)`. A `sum` constraint on a 1-D
   output is per sample; it summed across samples.
+- `model.determinism` compares a returned predictive std as well as the
+  mean, records `warn_frac`, and takes a live baseline when saved
+  predictions are passed beside `predict`, so stale saved values are not
+  reported as nondeterminism.
 
 ## 0.1.0 (2026-11-30)
 

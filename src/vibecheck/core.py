@@ -579,7 +579,7 @@ def check(
         X_val=X_val, y_val=y_val,
         X_test=X_test, y_test=y_test,
         y_pred=y_pred, y_pred_std=y_pred_std, predict_error=predict_error,
-        metadata=metadata,
+        y_pred_supplied=y_pred_supplied, metadata=metadata,
     )
 
     def first_shape(*keys):

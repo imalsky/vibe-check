@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 
-from .._utils import predict_failed, predictions, run_predict, skip
+from .._utils import predict_failed, run_predict, skip
 from ..core import CheckResult, Status
 
 
@@ -19,6 +19,12 @@ def determinism(**context: Any) -> CheckResult:
     checks. Elements are compared with numpy's ``isclose`` at absolute
     tolerance ``atol`` (default 1e-4) and relative tolerance ``rtol`` (default
     1e-3), both under ``metadata['determinism']``.
+
+    When ``predict`` returns ``(mean, std)``, the std is compared the same way
+    and the worse of the two fractions counts; a std that appears or vanishes
+    between calls is a FAIL. The first call is the shared one, unless saved
+    predictions were passed as ``y_pred``: then ``predict`` is called once
+    more for a live baseline, since saved values may come from another run.
 
     Verdict: every element within tolerance on both calls -> PASS; a fraction
     differing at or below ``warn_frac`` (default 0.01) -> WARN; more -> FAIL.
@@ -33,42 +39,59 @@ def determinism(**context: Any) -> CheckResult:
     predict, x_test = context.get("predict"), context.get("X_test")
     if predict is None or x_test is None:
         return skip(name, "need predict and X_test")
-    first, _, error = predictions(context)
-    if error:
-        return predict_failed(name, error)
     x = np.asarray(x_test)
     if x.ndim == 0 or x.shape[0] == 0:
         return skip(name, "X_test is empty")
+    if "y_pred" in context and not context.get("y_pred_supplied"):
+        first, first_std, error = (
+            context["y_pred"], context.get("y_pred_std"), context.get("predict_error")
+        )
+    else:
+        first, first_std, error = run_predict(predict, x)
+    if error:
+        return predict_failed(name, error)
 
     atol = float(cfg.get("atol", 1e-4))
     rtol = float(cfg.get("rtol", 1e-3))
     warn_frac = float(cfg.get("warn_frac", 0.01))
     half = max(1, x.shape[0] // 2)
-    metrics = {"atol": atol, "rtol": rtol}
+    metrics = {"atol": atol, "rtol": rtol, "warn_frac": warn_frac}
     differing = []
-    for key, label, batch, ref in (
-        ("repeat", "repeated call", x, first),
-        ("batch", "half batch", x[:half], first[:half]),
+    for key, label, batch, rows in (
+        ("repeat", "repeated call", x, slice(None)),
+        ("batch", "half batch", x[:half], slice(0, half)),
     ):
-        again, _, error = run_predict(predict, batch)
+        again, again_std, error = run_predict(predict, batch)
         if error:
             return predict_failed(name, f"{label}: {error}")
-        if again.shape != ref.shape:
+        pairs = [(again, first[rows])]
+        if (again_std is None) != (first_std is None):
             return CheckResult(
-                name=name,
-                status=Status.FAIL,
-                summary=(
-                    f"{label} returned shape {again.shape} where the first call "
-                    f"gave {ref.shape}"
-                ),
+                name=name, status=Status.FAIL,
+                summary=f"{label} returned a predictive std where the first call did not, "
+                "or the reverse",
                 action=_ACTION,
             )
-        close = np.isclose(again, ref, atol=atol, rtol=rtol, equal_nan=True)
-        frac = float((~close).sum() / close.size) if close.size else 0.0
+        if again_std is not None:
+            pairs.append((again_std, first_std if first_std.ndim == 0 else first_std[rows]))
+        frac = max_abs = 0.0
+        for new, ref in pairs:
+            if new.shape != ref.shape:
+                return CheckResult(
+                    name=name,
+                    status=Status.FAIL,
+                    summary=(
+                        f"{label} returned shape {new.shape} where the first call "
+                        f"gave {ref.shape}"
+                    ),
+                    action=_ACTION,
+                )
+            close = np.isclose(new, ref, atol=atol, rtol=rtol, equal_nan=True)
+            frac = max(frac, float((~close).sum() / close.size) if close.size else 0.0)
+            if ref.size:
+                max_abs = max(max_abs, float(np.nanmax(np.abs(new - ref), initial=0.0)))
         metrics[f"{key}_fraction_mismatched"] = frac
-        metrics[f"{key}_max_abs_difference"] = (
-            float(np.abs(again - ref).max()) if ref.size else 0.0
-        )
+        metrics[f"{key}_max_abs_difference"] = max_abs
         if frac > 0:
             differing.append((label, frac))
 

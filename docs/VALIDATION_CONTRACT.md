@@ -23,11 +23,13 @@ predict: Callable[[ArrayLike], ArrayLike]   # X -> y_hat, batched
 ```
 
 It may also return a tuple `(mean, std)`; a list is read as one output.
-The output must hold real numbers and one row per input row. The orchestrator calls it once on
-`X_test`, converts torch or jax outputs to numpy, and shares the result with
-every check; `model.determinism` calls it twice more and `speed.inference`
-times it separately. Saved predictions for `X_test` can be passed as
-`y_pred` in place of `predict`.
+The output must hold real numbers and one row per input row. The
+orchestrator calls it once on `X_test`, converts torch or jax outputs to
+numpy, and shares the result with every check; `model.determinism` calls it
+twice more and `speed.inference` times it separately. Saved predictions for
+`X_test` can be passed as `y_pred` in place of `predict`. When both are
+given, the saved predictions are the shared reference, and
+`model.determinism` calls `predict` once more for a live baseline.
 
 Also, optionally, the arrays used to build and evaluate it:
 

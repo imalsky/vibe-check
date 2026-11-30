@@ -75,3 +75,26 @@ def test_determinism_fail_when_predict_raises():
 def test_determinism_skips_with_saved_predictions_only():
     x, w = _linear(5)
     assert model.determinism(X_test=x, y_pred=x @ w).status is vc.Status.SKIP
+
+
+def test_determinism_compares_the_predictive_std_too():
+    x = np.random.default_rng(0).normal(size=(50, 2))
+    calls = [0]
+
+    def predict(xx):
+        calls[0] += 1
+        mean = np.asarray(xx)[:, :1]
+        return mean, np.full_like(mean, 0.1 * calls[0])  # the mean is stable, the std is not
+
+    result = model.determinism(predict=predict, X_test=x)
+    assert result.status is vc.Status.FAIL, result.summary
+    assert result.metrics["warn_frac"] == 0.01
+
+
+def test_determinism_takes_a_live_baseline_beside_saved_predictions():
+    x = np.random.default_rng(1).normal(size=(50, 2))
+    predict = lambda xx: np.asarray(xx)[:, :1] * 2.0  # noqa: E731
+    stale = predict(x) + 1.0  # saved from another run
+    report = vc.check(predict, X_test=x, y_pred=stale)
+    status = {r.name: r.status for r in report.results}["model.determinism"]
+    assert status is vc.Status.PASS
