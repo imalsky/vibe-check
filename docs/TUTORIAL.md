@@ -5,10 +5,8 @@ was trained and tested on. The package checks them and writes a report.
 
 ## Install
 
-From a clone of the repository:
-
 ```
-pip install -e ".[viz]"
+pip install "vibe-check-ml[viz]"
 ```
 
 The core needs only numpy. The `viz` extra adds matplotlib for figures.
