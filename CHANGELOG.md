@@ -51,7 +51,8 @@ Fixes from a review of 0.1.0. Each has a regression test.
   a shape mismatch, not an empty split.
 - `error.pointwise` judges the lower of the worst channel's skill and the
   overall skill. A channel with a constant target has no skill of its own,
-  so a channel off by 1e6 passed while the overall skill was -34642.
+  so a channel off by 1e6 passed while the overall skill was -34642. An
+  error so large its square overflows is no skill too.
 - `leakage.normalization` compares a feature that is constant in train but
   varies in the full data on its mean, scaled by the full-data std. Such a
   feature was left out, so a full-data scaler passed as train-only when a

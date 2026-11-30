@@ -219,10 +219,12 @@ def test_pointwise_fails_when_samples_lie_along_the_wrong_axis():
     assert "shape" in result.summary
 
 
-def test_pointwise_fails_a_constant_channel_with_a_huge_error():
+@pytest.mark.parametrize("offset", [1e6, 1e200])  # 1e200 overflows the squared error
+def test_pointwise_fails_a_constant_channel_with_a_huge_error(offset):
     x = np.arange(100.0)
     y = np.stack([x, np.zeros(100)], axis=1)  # channel 1 is constant, so it has no skill
-    y_pred = np.stack([x, np.full(100, 1e6)], axis=1)
-    result = error.pointwise(y_test=y, y_pred=y_pred, y_train=y)
+    y_pred = np.stack([x, np.full(100, offset)], axis=1)
+    with np.errstate(over="ignore"):
+        result = error.pointwise(y_test=y, y_pred=y_pred, y_train=y)
     assert result.status is vc.Status.FAIL, result.summary
     assert "overall" in result.summary

@@ -178,7 +178,7 @@ def pointwise(**context: Any) -> CheckResult:
     # The worst channel, unless the pooled skill is lower: a channel with a constant
     # target has no skill of its own, and only the pooled score sees its error.
     judged, where, by_channel = skill, "", False
-    if worst_ch is not None and not (np.isfinite(skill) and skill < per_ch_skill[worst_ch]):
+    if worst_ch is not None and not skill < per_ch_skill[worst_ch]:  # NaN: the channel decides
         judged, where, by_channel = (
             float(per_ch_skill[worst_ch]), f" on {channels[worst_ch]}", True
         )
@@ -193,7 +193,7 @@ def pointwise(**context: Any) -> CheckResult:
         status = Status.FAIL
         summary = f"RMSE {rmse:.4g} exceeds the budget {float(max_rmse):.4g}"
         action = _ACTION_BUDGET
-    elif not np.isfinite(judged):
+    elif np.isnan(judged):  # -inf, from an overflowing error, is no skill: a FAIL below
         status = Status.WARN
         summary = f"RMSE {rmse:.4g}; skill undefined (constant target)"
         action = (
