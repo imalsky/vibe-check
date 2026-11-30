@@ -8,7 +8,7 @@ from typing import Any
 
 import numpy as np
 
-from .._utils import skip, to_numpy
+from .._utils import predict_failed, skip, to_numpy
 from ..core import CheckResult, Status
 
 
@@ -42,7 +42,7 @@ def inference(**context: Any) -> CheckResult:
         return skip(name, "need predict and X_test")
     # The shared call already failed: a timing of that call would mean nothing.
     if context.get("predict_error"):
-        return CheckResult(name=name, status=Status.FAIL, summary=context["predict_error"])
+        return predict_failed(name, context["predict_error"])
 
     x = np.asarray(x_test)
     n = int(x.shape[0]) if x.ndim >= 1 else 0
@@ -54,14 +54,11 @@ def inference(**context: Any) -> CheckResult:
     try:
         batch_t = _median_time(predict, x, warmup, repeats)
     except Exception as exc:
-        return CheckResult(name=name, status=Status.FAIL, summary=f"predict raised: {exc!r}")
+        return predict_failed(name, f"predict raised: {exc!r}")
     try:
         single_t = _median_time(predict, x[:1], warmup, repeats)
     except Exception as exc:
-        return CheckResult(
-            name=name, status=Status.FAIL,
-            summary=f"predict raised on a single input: {exc!r}",
-        )
+        return predict_failed(name, f"predict raised on a single input: {exc!r}")
 
     throughput = n / batch_t if batch_t > 0 else float("inf")
     metrics = {

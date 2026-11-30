@@ -14,6 +14,7 @@ from .._utils import (
     get_array,
     match_shape,
     nonfinite_targets,
+    predict_failed,
     predictions,
     shape_mismatch,
     skip,
@@ -60,7 +61,7 @@ def coverage(**context: Any) -> CheckResult:
     y_test = get_array(context, "y_test")
     mean, std, error = predictions(context)
     if error:
-        return CheckResult(name=name, status=Status.FAIL, summary=error)
+        return predict_failed(name, error)
     if mean is None or y_test is None:
         return skip(name, NEED_PREDICTIONS)
     if std is None:

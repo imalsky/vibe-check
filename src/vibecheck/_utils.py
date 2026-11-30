@@ -12,6 +12,16 @@ NEED_PREDICTIONS = "need y_test and predictions (predict with X_test, or y_pred)
 
 RETURNED_NONE = "predict returned None; it must return the predictions for the batch it is given"
 
+ACTION_PREDICT = (
+    "Call predict on a few rows of X_test by hand, fix what fails, and make it return "
+    "one output row per input row."
+)
+
+ACTION_SHAPE = (
+    "Return one prediction per test row in the layout of y_test; a transposed or "
+    "flattened output is the usual cause."
+)
+
 ACTION_NONFINITE = (
     "Find the inputs that give non-finite outputs; clip or renormalize them, or "
     "restrict the domain."
@@ -38,6 +48,11 @@ def match_shape(a: np.ndarray, shape: tuple[int, ...]) -> np.ndarray | None:
     return None
 
 
+def predict_failed(name: str, summary: str) -> CheckResult:
+    """Build the FAIL result for a ``predict`` call that raised or returned no array."""
+    return CheckResult(name=name, status=Status.FAIL, summary=summary, action=ACTION_PREDICT)
+
+
 def shape_mismatch(
     name: str, got: tuple[int, ...], want: tuple[int, ...], what: str = "prediction"
 ) -> CheckResult:
@@ -46,6 +61,7 @@ def shape_mismatch(
         name=name,
         status=Status.FAIL,
         summary=f"{what} shape {tuple(got)} does not match y_test shape {tuple(want)}",
+        action=ACTION_SHAPE,
     )
 
 

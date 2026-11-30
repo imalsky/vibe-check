@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 
-from .._utils import predictions, run_predict, skip
+from .._utils import predict_failed, predictions, run_predict, skip
 from ..core import CheckResult, Status
 
 
@@ -35,7 +35,7 @@ def roundtrip(**context: Any) -> CheckResult:
     if exported is None or x_test is None:
         return skip(name, "need X_test and metadata['exported_predict']")
     if error:
-        return CheckResult(name=name, status=Status.FAIL, summary=f"in-memory {error}")
+        return predict_failed(name, f"in-memory {error}")
     if a is None:
         return skip(name, "need predictions (predict, or y_pred) to compare against")
 
@@ -46,7 +46,7 @@ def roundtrip(**context: Any) -> CheckResult:
     # A (mean, std) return is unpacked as for predict, and the means are compared.
     b, _, error = run_predict(exported, x_test)
     if error:
-        return CheckResult(name=name, status=Status.FAIL, summary=f"exported {error}")
+        return predict_failed(name, f"exported {error}")
 
     if a.shape != b.shape:
         return CheckResult(
@@ -56,6 +56,7 @@ def roundtrip(**context: Any) -> CheckResult:
                 f"in-memory output shape {a.shape} does not match exported "
                 f"output shape {b.shape}"
             ),
+            action="Make the exported model return the same layout as predict.",
         )
 
     diff = np.abs(a - b)

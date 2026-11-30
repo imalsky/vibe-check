@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 
-from .._utils import predictions, run_predict, skip
+from .._utils import predict_failed, predictions, run_predict, skip
 from ..core import CheckResult, Status
 
 
@@ -35,7 +35,7 @@ def determinism(**context: Any) -> CheckResult:
         return skip(name, "need predict and X_test")
     first, _, error = predictions(context)
     if error:
-        return CheckResult(name=name, status=Status.FAIL, summary=error)
+        return predict_failed(name, error)
     x = np.asarray(x_test)
     if x.ndim == 0 or x.shape[0] == 0:
         return skip(name, "X_test is empty")
@@ -52,7 +52,7 @@ def determinism(**context: Any) -> CheckResult:
     ):
         again, _, error = run_predict(predict, batch)
         if error:
-            return CheckResult(name=name, status=Status.FAIL, summary=f"{label}: {error}")
+            return predict_failed(name, f"{label}: {error}")
         if again.shape != ref.shape:
             return CheckResult(
                 name=name,

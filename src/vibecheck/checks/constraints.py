@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 
-from .._utils import predictions, skip
+from .._utils import predict_failed, predictions, skip
 from ..core import CheckResult, Status
 
 
@@ -46,7 +46,7 @@ def physical(**context: Any) -> CheckResult:
     fail_frac = float(cfg.get("fail_frac", 0.01))
     y_hat, _, error = predictions(context)
     if error:
-        return CheckResult(name=name, status=Status.FAIL, summary=error)
+        return predict_failed(name, error)
     if not specs or y_hat is None:
         return skip(
             name,

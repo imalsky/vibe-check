@@ -10,6 +10,9 @@ Fixes from a review of 0.1.0. Each has a regression test.
 - `export.roundtrip`: exactly `warn_frac` of outputs differing is a WARN, as
   documented, not a FAIL; an exported model that returns `(mean, std)` is
   unpacked like `predict`; `warn_frac` is recorded in the metrics.
+- Every FAIL carries an action sentence, as the contract says: a `predict`
+  that raised or returned no array, and a prediction shape that does not
+  match `y_test`, had none.
 
 ## 0.1.0 (2026-11-30)
 

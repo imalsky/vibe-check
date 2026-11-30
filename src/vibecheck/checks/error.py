@@ -15,6 +15,7 @@ from .._utils import (
     match_shape,
     names,
     nonfinite_targets,
+    predict_failed,
     predictions,
     same_sample_shape,
     shape_mismatch,
@@ -71,7 +72,7 @@ def pointwise(**context: Any) -> CheckResult:
     y_test = get_array(context, "y_test")
     y_hat, _, error = predictions(context)
     if error:
-        return CheckResult(name=name, status=Status.FAIL, summary=error)
+        return predict_failed(name, error)
     if y_hat is None or y_test is None:
         return skip(name, NEED_PREDICTIONS)
 
@@ -283,7 +284,7 @@ def field(**context: Any) -> CheckResult:
     y_test = get_array(context, "y_test")
     y_hat, _, error = predictions(context)
     if error:
-        return CheckResult(name=name, status=Status.FAIL, summary=error)
+        return predict_failed(name, error)
     if y_hat is None or y_test is None:
         return skip(name, NEED_PREDICTIONS)
 
@@ -518,7 +519,7 @@ def by_input(**context: Any) -> CheckResult:
     x_test = get_array(context, "X_test")
     y_hat, _, error = predictions(context)
     if error:
-        return CheckResult(name=name, status=Status.FAIL, summary=error)
+        return predict_failed(name, error)
     if y_hat is None or y_test is None or x_test is None:
         return skip(name, "need X_test, y_test, and predictions (predict with X_test, or y_pred)")
     aligned = match_shape(y_hat, y_test.shape)
@@ -531,6 +532,7 @@ def by_input(**context: Any) -> CheckResult:
         return CheckResult(
             name=name, status=Status.FAIL,
             summary=f"X_test has {x2.shape[0]} rows but y_test has {n}",
+            action="Pass X_test and y_test with one row per sample, in the same order.",
         )
     if n < 40:
         return skip(name, f"need at least 40 test samples to bin the error, got {n}")

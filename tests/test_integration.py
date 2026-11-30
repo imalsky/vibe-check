@@ -176,6 +176,17 @@ def test_raising_predict_fails_the_output_checks_instead_of_erroring():
                  "model.determinism", "export.roundtrip", "speed.inference"):
         assert statuses[name] is vc.Status.FAIL, (name, statuses[name])
     assert vc.Status.ERROR not in statuses.values()
+    assert all(r.action for r in report.results if r.status is vc.Status.FAIL)
+
+
+def test_misshapen_predictions_fail_with_an_action():
+    predict, data, sigma = _fitted_surrogate()
+    meta = _clean_metadata(predict, data, sigma)
+    y_pred = np.zeros((len(data["X_test"]), 7))  # wrong number of outputs
+    report = vc.check(y_pred=y_pred, metadata=meta, **data)
+    failed = [r for r in report.results if r.status is vc.Status.FAIL]
+    assert {r.name for r in failed} >= {"error.pointwise", "error.by_input"}
+    assert all(r.action for r in failed), [r.name for r in failed if not r.action]
 
 
 def test_one_missing_target_fails_the_checks_that_compare_with_y_test():
