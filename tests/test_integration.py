@@ -248,3 +248,10 @@ def test_every_warn_or_fail_carries_an_action():
     }
     missing = [r.name for r in flagged if not r.action]
     assert not missing, missing
+
+
+def test_run_block_records_saved_predictions_even_beside_predict():
+    predict, data, sigma = _fitted_surrogate()
+    report = vc.check(predict, y_pred=predict(data["X_test"]), **data)
+    assert report.run["y_pred_supplied"] is True
+    assert "from saved predictions" in report.to_markdown()

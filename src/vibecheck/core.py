@@ -528,7 +528,8 @@ def check(
     metadata = metadata or {}
     _warn_unknown_metadata_keys(metadata)
     y_pred_std = predict_error = None
-    if y_pred is not None:
+    y_pred_supplied = y_pred is not None
+    if y_pred_supplied:
         y_pred = to_numpy(y_pred)
     elif predict is not None and X_test is not None:
         y_pred, y_pred_std, predict_error = run_predict(predict, X_test)
@@ -560,7 +561,7 @@ def check(
         "platform": f"{platform.system()} {platform.machine()}".strip(),
         "input_shape": first_shape("X_test", "X_train", "X_val"),
         "output_shape": first_shape("y_test", "y_train", "y_val"),
-        "y_pred_supplied": bool(y_pred is not None and predict_error is None and predict is None),
+        "y_pred_supplied": y_pred_supplied,
     }
     for check_fn in _REGISTERED_CHECKS:
         if check_fn.check_name in skip:

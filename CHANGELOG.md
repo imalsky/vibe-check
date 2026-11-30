@@ -13,6 +13,8 @@ Fixes from a review of 0.1.0. Each has a regression test.
 - Every FAIL carries an action sentence, as the contract says: a `predict`
   that raised or returned no array, and a prediction shape that does not
   match `y_test`, had none.
+- The run block records `y_pred_supplied` whenever `y_pred` is given, also
+  when `predict` is passed beside it.
 
 ## 0.1.0 (2026-11-30)
 
