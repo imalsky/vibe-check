@@ -45,10 +45,12 @@ def physical(**context: Any) -> CheckResult:
     specs = metadata.get("constraints")
     cfg = metadata.get("constraints_config") or {}
     fail_frac = float(cfg.get("fail_frac", 0.01))
+    if not specs:
+        return skip(name, "need metadata['constraints'] and predictions")
     y_hat, _, error = predictions(context)
     if error:
         return predict_failed(name, error)
-    if not specs or y_hat is None:
+    if y_hat is None:
         return skip(
             name,
             "need metadata['constraints'] and predictions (predict with X_test, or y_pred)",

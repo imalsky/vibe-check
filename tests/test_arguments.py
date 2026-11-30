@@ -101,3 +101,12 @@ def test_predict_that_reuses_its_output_buffer_is_caught_by_determinism():
 
     statuses = {r.name: r.status for r in vc.check(predict, **data).results}
     assert statuses["model.determinism"] is vc.Status.FAIL
+
+
+def test_failed_predict_does_not_fail_checks_whose_other_inputs_are_missing():
+    report = vc.check(lambda x: None, X_test=_data()["X_test"])  # no y_test, constraints, budget
+    statuses = {r.name: r.status for r in report.results}
+    for name in ("error.pointwise", "calibration.coverage", "constraints.physical",
+                 "speed.inference"):
+        assert statuses[name] is vc.Status.SKIP, (name, statuses[name])
+    assert statuses["model.determinism"] is vc.Status.FAIL  # it uses predict and has its inputs

@@ -71,10 +71,12 @@ def pointwise(**context: Any) -> CheckResult:
     metadata = context.get("metadata") or {}
     cfg = metadata.get("error") or {}
     y_test = get_array(context, "y_test")
+    if y_test is None:
+        return skip(name, NEED_PREDICTIONS)
     y_hat, _, error = predictions(context)
     if error:
         return predict_failed(name, error)
-    if y_hat is None or y_test is None:
+    if y_hat is None:
         return skip(name, NEED_PREDICTIONS)
 
     y_true = y_test
@@ -283,10 +285,12 @@ def field(**context: Any) -> CheckResult:
     metadata = context.get("metadata") or {}
     cfg = metadata.get("error_field") or {}
     y_test = get_array(context, "y_test")
+    if y_test is None:
+        return skip(name, NEED_PREDICTIONS)
     y_hat, _, error = predictions(context)
     if error:
         return predict_failed(name, error)
-    if y_hat is None or y_test is None:
+    if y_hat is None:
         return skip(name, NEED_PREDICTIONS)
 
     y_true = y_test
@@ -518,11 +522,14 @@ def by_input(**context: Any) -> CheckResult:
     cfg = metadata.get("error_by_input") or {}
     y_test = get_array(context, "y_test")
     x_test = get_array(context, "X_test")
+    need = "need X_test, y_test, and predictions (predict with X_test, or y_pred)"
+    if y_test is None or x_test is None:
+        return skip(name, need)
     y_hat, _, error = predictions(context)
     if error:
         return predict_failed(name, error)
-    if y_hat is None or y_test is None or x_test is None:
-        return skip(name, "need X_test, y_test, and predictions (predict with X_test, or y_pred)")
+    if y_hat is None:
+        return skip(name, need)
     aligned = match_shape(y_hat, y_test.shape)
     if aligned is None:
         return shape_mismatch(name, y_hat.shape, y_test.shape)

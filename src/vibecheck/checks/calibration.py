@@ -59,10 +59,12 @@ def coverage(**context: Any) -> CheckResult:
     metadata = context.get("metadata") or {}
     cfg = metadata.get("calibration") or {}
     y_test = get_array(context, "y_test")
+    if y_test is None:
+        return skip(name, NEED_PREDICTIONS)
     mean, std, error = predictions(context)
     if error:
         return predict_failed(name, error)
-    if mean is None or y_test is None:
+    if mean is None:
         return skip(name, NEED_PREDICTIONS)
     if std is None:
         return skip(

@@ -40,9 +40,17 @@ def inference(**context: Any) -> CheckResult:
     x_test = context.get("X_test")
     if predict is None or x_test is None:
         return skip(name, "need predict and X_test")
+    budget_set = cfg.get("min_throughput") is not None or cfg.get("max_latency_s") is not None
+
+    def failed(summary: str) -> CheckResult:
+        # Without a budget there is no verdict to give; the other checks report the failure.
+        if not budget_set:
+            return skip(name, f"no budget set, and the timing could not run: {summary}")
+        return predict_failed(name, summary)
+
     # The shared call already failed: a timing of that call would mean nothing.
     if context.get("predict_error"):
-        return predict_failed(name, context["predict_error"])
+        return failed(context["predict_error"])
 
     x = np.asarray(x_test)
     n = int(x.shape[0]) if x.ndim >= 1 else 0
@@ -54,11 +62,11 @@ def inference(**context: Any) -> CheckResult:
     try:
         batch_t = _median_time(predict, x, warmup, repeats)
     except Exception as exc:
-        return predict_failed(name, f"predict raised: {exc!r}")
+        return failed(f"predict raised: {exc!r}")
     try:
         single_t = _median_time(predict, x[:1], warmup, repeats)
     except Exception as exc:
-        return predict_failed(name, f"predict raised on a single input: {exc!r}")
+        return failed(f"predict raised on a single input: {exc!r}")
 
     throughput = n / batch_t if batch_t > 0 else float("inf")
     metrics = {

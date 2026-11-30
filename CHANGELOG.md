@@ -32,6 +32,10 @@ Fixes from a review of 0.1.0. Each has a regression test.
   mean, records `warn_frac`, and takes a live baseline when saved
   predictions are passed beside `predict`, so stale saved values are not
   reported as nondeterminism.
+- A failed `predict` no longer turns a check whose other inputs are missing
+  into a FAIL: constraints without `metadata['constraints']`, the error and
+  calibration checks without `y_test`, and `speed.inference` without a
+  budget SKIP, as the SKIP rule says.
 
 ## 0.1.0 (2026-11-30)
 

@@ -88,7 +88,9 @@ in `metadata`, raise `ValueError`; a `metadata` that is not a dict, or an
 array argument with complex values, raises `TypeError`. A `predict` that
 returns None, as a function with no `return` statement does, or that
 returns complex values, a ragged list, or a number of rows other than its
-input's, is a FAIL of every check that uses it, worded as such.
+input's, is a FAIL of every check that uses it, worded as such. A check
+whose other inputs are missing still SKIPs, and `speed.inference` with no
+budget SKIPs.
 
 ## The core checks
 
