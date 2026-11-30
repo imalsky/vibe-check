@@ -64,11 +64,11 @@ def inference(**context: Any) -> CheckResult:
     try:
         batch_t = _median_time(predict, x, warmup, repeats)
     except Exception as exc:
-        return failed(f"predict raised: {exc!r}")
+        return failed(f"predict failed while timed: {exc!r}")
     try:
         single_t = _median_time(predict, x[:1], warmup, repeats)
     except Exception as exc:
-        return failed(f"predict raised on a single input: {exc!r}")
+        return failed(f"predict failed on a single input: {exc!r}")
 
     throughput = n / batch_t if batch_t > 0 else float("inf")
     metrics = {
@@ -136,17 +136,26 @@ inference.assumes = (
 
 
 def _median_time(predict: Any, x: np.ndarray, warmup: int, repeats: int) -> float:
-    """Median wall time of ``to_numpy(predict(x))`` over ``repeats`` calls after ``warmup``."""
+    """Median wall time of a converted ``predict(x)`` over ``repeats`` calls after ``warmup``."""
     for _ in range(warmup):
-        to_numpy(_first(predict(x)), copy=False)
+        _converted(predict(x), x.shape[0])
     times = []
     for _ in range(repeats):
         start = time.perf_counter()
-        to_numpy(_first(predict(x)), copy=False)
+        _converted(predict(x), x.shape[0])
         times.append(time.perf_counter() - start)
     return float(np.median(times))
 
 
-def _first(out: Any) -> Any:
-    """The mean of a ``(mean, std)`` return, or the output itself."""
-    return out[0] if isinstance(out, tuple) and len(out) == 2 else out
+def _converted(out: Any, n_rows: int) -> None:
+    """Convert an output to numpy, mean and std alike, and raise unless it is one row per input.
+
+    The conversion is part of the timing, so work a framework queues is finished
+    inside it; a call that returns nothing usable must not pass as a fast one.
+    """
+    if out is None:
+        raise ValueError("predict returned None")
+    parts = out if isinstance(out, tuple) and len(out) == 2 else (out,)
+    mean = [to_numpy(part, copy=False) for part in parts][0]
+    if mean.ndim == 0 or mean.shape[0] != n_rows:
+        raise ValueError(f"predict returned shape {mean.shape} for {n_rows} input rows")

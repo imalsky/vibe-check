@@ -40,6 +40,9 @@ Fixes from a review of 0.1.0. Each has a regression test.
   into a FAIL: constraints without `metadata['constraints']`, the error and
   calibration checks without `y_test`, and `speed.inference` without a
   budget SKIP, as the SKIP rule says.
+- `speed.inference` checks every timed output: a call that returns None or
+  the wrong number of rows is a FAIL, not a fast pass, and a returned std is
+  converted inside the timing too.
 - An empty test split makes every check that judges test rows SKIP with
   "no test rows", and `predict` is not called on an empty batch. Before,
   some checks passed, failed, or raised. `leakage.split_overlap` leaves an

@@ -94,3 +94,18 @@ def test_speed_materializes_lazy_outputs_and_names_the_machine():
     result = speed.inference(X_test=np.zeros((10, 2)), predict=predict)
     assert all(out.converted for out in made)
     assert "Timed on" in result.details and "Python" in result.details
+
+
+def test_speed_fails_a_predict_that_returns_nothing_on_the_timed_calls():
+    x = np.random.default_rng(0).normal(size=(50, 2))
+    budget = {"speed": {"max_latency_s": 10.0}}
+
+    def none_on_one_row(xx):
+        return None if len(xx) == 1 else np.asarray(xx)[:, :1]
+
+    assert speed.inference(predict=none_on_one_row, X_test=x, metadata=budget).status is (
+        vc.Status.FAIL
+    )
+    # Beside saved predictions the shared call never runs, so only the timing sees it.
+    report = vc.check(lambda xx: None, X_test=x, y_pred=x[:, :1], metadata=budget)
+    assert {r.name: r.status for r in report.results}["speed.inference"] is vc.Status.FAIL
