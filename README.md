@@ -145,9 +145,8 @@ change before 1.0. See `CHANGELOG.md`.
 
 Cite the archived software with
 [doi:10.5281/zenodo.24697057](https://doi.org/10.5281/zenodo.24697057),
-which covers every version; version 0.1.0 alone is
-[doi:10.5281/zenodo.24697058](https://doi.org/10.5281/zenodo.24697058).
-`CITATION.cff` holds the full citation.
+which covers every version. Each release also has its own DOI, listed on that
+Zenodo page. `CITATION.cff` holds the full citation.
 
 ## License
 
