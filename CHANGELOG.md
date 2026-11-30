@@ -54,6 +54,9 @@ Fixes from a review of 0.1.0. Each has a regression test.
   even when the default WARN line would SKIP for too few rows. Drift leaves
   NaN and inf out of each KS distance and FAILs a split with no finite value
   for a feature; all-NaN splits passed with a KS distance of 0.
+- `leakage.split_overlap` leaves rows with NaN or inf out and counts them.
+  One NaN in a training row made every distance NaN, so near-duplicates
+  passed.
 
 ## 0.1.0 (2026-11-30)
 

@@ -346,3 +346,13 @@ def test_normalization_catches_a_full_data_scaler_on_a_feature_constant_in_train
     assert judge(full.mean(axis=0), full.std(axis=0)) is vc.Status.FAIL
     # The train-only scaler, with the usual std of 1 for a constant feature, still passes.
     assert judge(x_train.mean(axis=0), np.array([x_train[:, 0].std(), 1.0])) is vc.Status.PASS
+
+
+def test_split_overlap_still_finds_near_duplicates_beside_a_nan_row():
+    rng = np.random.default_rng(0)
+    x_train = rng.normal(size=(50, 2))
+    x_test = x_train[:10] + 1e-4  # near-duplicates of the first ten training rows
+    x_train[20, 0] = np.nan
+    result = leakage.split_overlap(X_train=x_train, X_test=x_test)
+    assert result.status is vc.Status.WARN, result.summary
+    assert result.metrics["rows_left_out_nonfinite"] == 1.0

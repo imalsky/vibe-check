@@ -270,8 +270,10 @@ def split_overlap(**context: Any) -> CheckResult:
 
     Needs at least two of ``X_train`` / ``X_val`` / ``X_test``; SKIPs otherwise.
     The near-duplicate threshold on the per-feature standardized distance is
-    ``metadata['split_overlap']['atol']`` (default ``1e-3``). Exact duplicates
-    (rows identical value for value) are counted over every row. The
+    ``metadata['split_overlap']['atol']`` (default ``1e-3``). Rows with NaN or
+    inf have no distance to anything; they are left out, and the summary and
+    details count them. Exact duplicates (rows identical value for value) are
+    counted over every other row. The
     near-duplicate search compares distances, so splits larger than
     ``metadata['split_overlap']['max_rows']`` (default 3000) are subsampled
     for it with a fixed seed, and the report says so.
@@ -287,7 +289,14 @@ def split_overlap(**context: Any) -> CheckResult:
         for key in ("X_train", "X_val", "X_test")
         if context.get(key) is not None
     }
-    raw = {key: x for key, x in raw.items() if x.shape[0] > 0}  # an empty split shares nothing
+    # A row with NaN or inf has no distance to anything, so it is left out and counted;
+    # an empty split shares nothing.
+    dropped = {}
+    for key, x in raw.items():
+        finite = np.isfinite(x).all(axis=1)
+        dropped[key] = int((~finite).sum())
+        raw[key] = x[finite]
+    raw = {key: x for key, x in raw.items() if x.shape[0] > 0}
     if len(raw) < 2:
         return skip(name, "need at least two non-empty splits of X_train / X_val / X_test")
 
@@ -327,6 +336,12 @@ def split_overlap(**context: Any) -> CheckResult:
             detail_lines.append(
                 f"- {a_key} vs {b_key}: {n_exact} exact, {n_near} near-duplicate rows"
             )
+    n_dropped = sum(dropped.values())
+    if n_dropped:
+        detail_lines.append(
+            "- left out for NaN or inf: "
+            + ", ".join(f"{n} row(s) of {key}" for key, n in dropped.items() if n)
+        )
     if subsampled:
         detail_lines.append(
             f"- note: exact duplicates were counted on every row; the near-duplicate "
@@ -340,14 +355,16 @@ def split_overlap(**context: Any) -> CheckResult:
             overall_min if overall_min != float("inf") else float("nan")
         ),
         "atol": atol,
+        "rows_left_out_nonfinite": float(n_dropped),
     }
     details = "\n".join(detail_lines)
+    note = f"; {n_dropped} row(s) with NaN or inf left out" if n_dropped else ""
 
     if total_exact > 0:
         return CheckResult(
             name=name,
             status=Status.FAIL,
-            summary=f"{total_exact} row(s) appear in more than one split",
+            summary=f"{total_exact} row(s) appear in more than one split{note}",
             metrics=metrics,
             details=details,
             action=(
@@ -361,7 +378,7 @@ def split_overlap(**context: Any) -> CheckResult:
             status=Status.WARN,
             summary=(
                 f"{total_near} near-duplicate row(s) across splits "
-                f"(standardized distance < {atol})"
+                f"(standardized distance < {atol}){note}"
             ),
             metrics=metrics,
             details=details,
@@ -375,7 +392,7 @@ def split_overlap(**context: Any) -> CheckResult:
     return CheckResult(
         name=name,
         status=Status.PASS,
-        summary="no duplicate or near-duplicate rows detected across splits",
+        summary=f"no duplicate or near-duplicate rows detected across splits{note}",
         metrics=metrics,
         details=details,
     )
