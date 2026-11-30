@@ -64,7 +64,8 @@ Fixes from a review of 0.1.0. Each has a regression test.
   one value had always failed.
 - Packaging: the publish workflow runs the tests and checks that the tag
   matches the built and imported version before it uploads. The sdist
-  leaves out `blog_posts/`, `timeline.md`, and `docs/progress/`.
+  leaves out `blog_posts/`, `timeline.md`, and `docs/progress/`. The README
+  links and images are absolute, so they work on the PyPI page.
 
 ## 0.1.0 (2026-11-30)
 

@@ -63,7 +63,7 @@ how many checks ran. It writes `report.md`, `report.html`, and
 diffuses from `u(x, 0)` to `u(x, T)` and the surrogate lies over it. On the
 right, predicted against true across the whole test set.
 
-![One test field before and after diffusion with the surrogate over it, and predicted against true test values](docs/figures/quickstart.png)
+![One test field before and after diffusion with the surrogate over it, and predicted against true test values](https://raw.githubusercontent.com/imalsky/vibe-check/main/docs/figures/quickstart.png)
 
 ## What it checks
 
@@ -88,38 +88,38 @@ Four small trained surrogates with committed reports, one per common shape
 of scientific ML model:
 
 - `examples/robertson`: Robertson stiff chemical kinetics, a state-to-state
-  MLP ([report](examples/robertson/report.md)).
+  MLP ([report](https://github.com/imalsky/vibe-check/blob/main/examples/robertson/report.md)).
 - `examples/lorenz`: the Lorenz system, an MLP that predicts the next several
-  states ([report](examples/lorenz/report.md)).
+  states ([report](https://github.com/imalsky/vibe-check/blob/main/examples/lorenz/report.md)).
 - `examples/fno_burgers`: a Fourier neural operator on 1-D Burgers, a
-  spatial-field model ([report](examples/fno_burgers/report.md)).
+  spatial-field model ([report](https://github.com/imalsky/vibe-check/blob/main/examples/fno_burgers/report.md)).
 - `examples/darcy_2d`: a 2-D Fourier neural operator on Darcy flow, a
   2-D field model with a positivity constraint
-  ([report](examples/darcy_2d/report.md)).
+  ([report](https://github.com/imalsky/vibe-check/blob/main/examples/darcy_2d/report.md)).
 
 `examples/README.md` says how to run them. The Darcy report's worst test
 sample, as `error.field` draws it: the true pressure field, the predicted
 field on the same colour scale, and the percent error.
 
 <p>
-<img src="docs/figures/darcy_true.png" width="32%" alt="True pressure field of the worst Darcy test sample">
-<img src="docs/figures/darcy_predicted.png" width="32%" alt="Predicted pressure field of the same sample, on the same colour scale">
-<img src="docs/figures/darcy_error.png" width="32%" alt="Percent error of the prediction for the same sample">
+<img src="https://raw.githubusercontent.com/imalsky/vibe-check/main/docs/figures/darcy_true.png" width="32%" alt="True pressure field of the worst Darcy test sample">
+<img src="https://raw.githubusercontent.com/imalsky/vibe-check/main/docs/figures/darcy_predicted.png" width="32%" alt="Predicted pressure field of the same sample, on the same colour scale">
+<img src="https://raw.githubusercontent.com/imalsky/vibe-check/main/docs/figures/darcy_error.png" width="32%" alt="Percent error of the prediction for the same sample">
 </p>
 
 ## Documentation
 
-- [`docs/TUTORIAL.md`](docs/TUTORIAL.md): from a trained model to a report,
+- [`docs/TUTORIAL.md`](https://github.com/imalsky/vibe-check/blob/main/docs/TUTORIAL.md): from a trained model to a report,
   how to turn on more checks, and how to gate CI.
-- [`docs/RECIPES.md`](docs/RECIPES.md): wrapping PyTorch, JAX, scikit-learn,
+- [`docs/RECIPES.md`](https://github.com/imalsky/vibe-check/blob/main/docs/RECIPES.md): wrapping PyTorch, JAX, scikit-learn,
   and ONNX models as `predict`, field-shaped arrays, and running from saved
   predictions.
-- [`docs/VALIDATION_CONTRACT.md`](docs/VALIDATION_CONTRACT.md): the interface
+- [`docs/VALIDATION_CONTRACT.md`](https://github.com/imalsky/vibe-check/blob/main/docs/VALIDATION_CONTRACT.md): the interface
   every check follows and the `metadata` keys each one reads.
-- [`docs/CASE_STUDY_normalization_leakage.md`](docs/CASE_STUDY_normalization_leakage.md):
+- [`docs/CASE_STUDY_normalization_leakage.md`](https://github.com/imalsky/vibe-check/blob/main/docs/CASE_STUDY_normalization_leakage.md):
   how a scaler fit on the full dataset inflates test accuracy, with a runnable
   demo.
-- [`docs/RELEASING.md`](docs/RELEASING.md): the release checklist.
+- [`docs/RELEASING.md`](https://github.com/imalsky/vibe-check/blob/main/docs/RELEASING.md): the release checklist.
 
 ## Related tools
 
