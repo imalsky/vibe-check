@@ -186,8 +186,25 @@ def test_calibration_zero_std_misses_every_nonzero_error():
         X_test=x, y_test=y, y_pred=np.zeros_like(y), metadata={"predicted_std": 0.0},
     )
     assert result.status is vc.Status.FAIL
-    assert result.metrics["empirical_coverage_3sigma"] == 0.0
-    assert "too narrow" in result.summary
+    assert f"{y.size} prediction(s) claim zero uncertainty but miss" in result.summary
+
+
+def test_calibration_zero_std_on_exact_predictions_is_not_too_wide():
+    x, y = _standard_normal_targets(seed=16)
+    meta = {"predicted_std": np.where(np.arange(y.shape[0])[:, None] % 2 == 0, 0.0, 1.0)}
+    # Even rows are exact with zero std; odd rows carry a well calibrated std of 1.
+    y_pred = np.where(meta["predicted_std"] == 0.0, y, 0.0)
+    result = calibration.coverage(X_test=x, y_test=y, y_pred=y_pred, metadata=meta)
+    assert result.status is vc.Status.PASS, result.summary
+    exact = calibration.coverage(X_test=x, y_test=y, y_pred=y, metadata={"predicted_std": 0.0})
+    assert exact.status is vc.Status.SKIP
+
+
+def test_calibration_skips_too_few_values_unless_fail_tol_is_given():
+    one = dict(y_test=np.array([[1.0]]), y_pred=np.array([[1.0]]))
+    assert calibration.coverage(**one, metadata={"predicted_std": 1.0}).status is vc.Status.SKIP
+    meta = {"predicted_std": 1.0, "calibration": {"fail_tol": 0.15}}
+    assert calibration.coverage(**one, metadata=meta).status is vc.Status.FAIL
 
 
 def test_calibration_skips_empty_targets():

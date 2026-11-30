@@ -52,8 +52,15 @@ def coverage(**context: Any) -> CheckResult:
     FAIL also covers a raised ``predict``, a mean or std whose shape cannot be
     aligned with ``y_test`` (the rule is in ``_utils.match_shape``), a
     ``y_test`` or mean with NaN or inf, and a std with negative or non-finite
-    values. A std of exactly zero is allowed: it covers only an exact
-    prediction. SKIPs when no uncertainty is given. Set
+    values. A value whose std is exactly zero makes no interval claim: it is
+    left out of the coverage, and a miss on it is a FAIL; when every std is
+    zero and every prediction exact, the check SKIPs. With the default
+    ``fail_tol`` it also SKIPs when too few values have a positive std for
+    the 1-sigma coverage to be measured: when two binomial standard errors,
+    ``2 sqrt(p (1 - p) / n)`` with ``p = 0.683``, exceed ``fail_tol``, which
+    at the default is 38 values or fewer. The values are taken as
+    independent; correlated values in a field have a larger sampling error.
+    SKIPs when no uncertainty is given. Set
     ``metadata['make_figures'] = True`` for a reliability plot.
     """
     name = "calibration.coverage"
@@ -110,10 +117,33 @@ def coverage(**context: Any) -> CheckResult:
             ),
         )
 
-    # z is the error in units of the stated std. A zero std covers only an exact hit.
+    # A zero std makes no interval claim to test: an exact hit is fine, a miss is a
+    # FAIL, and neither enters the coverage. z is the error in units of the std.
     abs_err = np.abs(y_true - mean)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        z = np.where(std > 0, abs_err / std, np.where(abs_err > 0, np.inf, 0.0))
+    zero = std == 0
+    zero_misses = int(np.sum(zero & (abs_err > 0)))
+    if zero_misses:
+        return CheckResult(
+            name=name,
+            status=Status.FAIL,
+            summary=f"{zero_misses} prediction(s) claim zero uncertainty but miss the target",
+            action="Give these outputs a positive predictive std; a zero std claims an "
+            "exact prediction.",
+        )
+    z = abs_err[~zero] / std[~zero]
+    if z.size == 0:
+        return skip(name, "every predictive std is zero and every prediction exact")
+    warn_tol = float(cfg.get("warn_tol", 0.07))
+    fail_tol = float(cfg.get("fail_tol", 0.15))
+    p_one = math.erf(1.0 / math.sqrt(2.0))
+    sampling = 2.0 * math.sqrt(p_one * (1.0 - p_one) / z.size)
+    if cfg.get("fail_tol") is None and sampling > fail_tol:
+        return skip(
+            name,
+            f"{z.size} value(s) with a positive std are too few: the 1-sigma coverage "
+            f"has a sampling error of {sampling:.2f}, above the fail tolerance "
+            f"{fail_tol:.2f}; set metadata['calibration']['fail_tol'] to judge them",
+        )
     ks = (1.0, 2.0, 3.0)
     empirical = {k: float(np.mean(z <= k)) for k in ks}
     nominal = {k: math.erf(k / math.sqrt(2.0)) for k in ks}
@@ -131,8 +161,6 @@ def coverage(**context: Any) -> CheckResult:
     tail_excess = n_beyond > max(5.0, 2.0 * expected, expected + 4.0 * math.sqrt(expected))
     heavy_tails = tail_excess and not too_narrow
 
-    warn_tol = float(cfg.get("warn_tol", 0.07))
-    fail_tol = float(cfg.get("fail_tol", 0.15))
     metrics = {
         "empirical_coverage_1sigma": empirical[1.0],
         "empirical_coverage_2sigma": empirical[2.0],
@@ -204,7 +232,7 @@ def coverage(**context: Any) -> CheckResult:
 coverage.check_name = "calibration.coverage"
 coverage.assumes = (
     "The predicted std describes a Gaussian interval around the mean, and every output "
-    "value counts equally."
+    "value with a positive std counts equally."
 )
 
 

@@ -57,6 +57,11 @@ Fixes from a review of 0.1.0. Each has a regression test.
 - `leakage.split_overlap` leaves rows with NaN or inf out and counts them.
   One NaN in a training row made every distance NaN, so near-duplicates
   passed.
+- `calibration.coverage` judges values with a zero std apart: a miss is a
+  FAIL, an exact hit is left out of the coverage, and all exact hits SKIP.
+  Exact predictions with zero std had failed as "too wide". With the
+  default `fail_tol` it SKIPs when 38 values or fewer have a positive std;
+  one value had always failed.
 
 ## 0.1.0 (2026-11-30)
 
