@@ -3,6 +3,14 @@
 Notable changes are recorded here. The project follows semantic versioning.
 While the major version is 0 the public API may change.
 
+## Unreleased
+
+Fixes from a review of 0.1.0. Each has a regression test.
+
+- `export.roundtrip`: exactly `warn_frac` of outputs differing is a WARN, as
+  documented, not a FAIL; an exported model that returns `(mean, std)` is
+  unpacked like `predict`; `warn_frac` is recorded in the metrics.
+
 ## 0.1.0 (2026-11-30)
 
 First functional release.

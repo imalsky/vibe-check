@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 
-from .._utils import predictions, skip, to_numpy
+from .._utils import predictions, run_predict, skip
 from ..core import CheckResult, Status
 
 
@@ -43,14 +43,10 @@ def roundtrip(**context: Any) -> CheckResult:
     rtol = float(cfg.get("rtol", 1e-3))
     warn_frac = float(cfg.get("warn_frac", 0.01))
 
-    try:
-        b = to_numpy(exported(np.asarray(x_test)))
-    except Exception as exc:
-        return CheckResult(
-            name=name,
-            status=Status.FAIL,
-            summary=f"exported predict raised: {exc!r}",
-        )
+    # A (mean, std) return is unpacked as for predict, and the means are compared.
+    b, _, error = run_predict(exported, x_test)
+    if error:
+        return CheckResult(name=name, status=Status.FAIL, summary=f"exported {error}")
 
     if a.shape != b.shape:
         return CheckResult(
@@ -64,7 +60,8 @@ def roundtrip(**context: Any) -> CheckResult:
 
     diff = np.abs(a - b)
     close = np.isclose(a, b, atol=atol, rtol=rtol)
-    frac_fail = float(1.0 - close.mean())
+    # Counted, not 1 - mean: rounding in the mean would put exactly warn_frac above it.
+    frac_fail = float((~close).sum() / close.size) if close.size else 0.0
     max_abs = float(diff.max()) if diff.size else 0.0
     scale = np.abs(b) + atol
     max_rel = float((diff / scale).max()) if diff.size else 0.0
@@ -75,6 +72,7 @@ def roundtrip(**context: Any) -> CheckResult:
         "fraction_mismatched": frac_fail,
         "atol": atol,
         "rtol": rtol,
+        "warn_frac": warn_frac,
     }
 
     action = (

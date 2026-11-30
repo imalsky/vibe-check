@@ -113,3 +113,29 @@ def test_export_skips_without_exported_model():
     x = rng.normal(size=(10, 4))
     result = export.roundtrip(X_test=x, predict=lambda xx: xx)
     assert result.status is vc.Status.SKIP
+
+
+def test_export_mismatch_at_exactly_warn_frac_is_a_warn():
+    # One of 100 outputs differs: 1% is the documented WARN line, not a FAIL.
+    x = np.arange(100.0)[:, None]
+    predict = _base_predict(np.ones((1, 1)))
+
+    def exported(xx):
+        out = predict(xx).copy()
+        out[0, 0] += 1.0
+        return out
+
+    result = export.roundtrip(X_test=x, predict=predict, metadata={"exported_predict": exported})
+    assert result.status is vc.Status.WARN, result.summary
+    assert result.metrics["warn_frac"] == 0.01
+
+
+def test_export_unpacks_mean_and_std_on_both_paths():
+    x = np.random.default_rng(2).normal(size=(50, 3))
+
+    def predict(xx):
+        mean = np.asarray(xx)[:, :1]
+        return mean, np.full_like(mean, 0.1)
+
+    result = export.roundtrip(X_test=x, predict=predict, metadata={"exported_predict": predict})
+    assert result.status is vc.Status.PASS, result.summary
