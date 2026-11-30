@@ -2,7 +2,7 @@
 
 Overall: **WARN** (11 of 12 checks ran, 1 skipped)
 
-vibecheck 0.1.0; numpy 2.5.3; Python 3.12.14; Darwin arm64; 2026-10-04; rows: train 700, val 150, test 150; input (64,), output (64,)
+vibecheck 0.1.0; numpy 2.5.5; Python 3.12.14; Darwin arm64; 2026-11-30; rows: train 700, val 150, test 150; input (64,), output (64,)
 
 | check | status | summary |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ vibecheck 0.1.0; numpy 2.5.3; Python 3.12.14; Darwin arm64; 2026-10-04; rows: tr
 | error.by_input | PASS | error is spread evenly across the inputs (worst bin 1.5x the rest, overall RMSE 0.00157) |
 | model.determinism | PASS | predict is repeatable and independent of the batch size |
 | export.roundtrip | PASS | exported model matches in-memory model (max abs diff 0) |
-| speed.inference | PASS | within budget: 1.18e+04 samples/s in batches of 150, 0.000268 s for one input |
+| speed.inference | PASS | within budget: 9.32e+03 samples/s in batches of 150, 0.000279 s for one input |
 | constraints.physical | SKIP | skipped: need metadata['constraints'] and predictions (predict with X_test, or y_pred) |
 
 ## calibration.coverage - WARN
@@ -205,14 +205,14 @@ Assumes: The exported callable takes the same raw inputs as predict and applies 
 - `rtol`: 0.001
 
 ## speed.inference - PASS
-within budget: 1.18e+04 samples/s in batches of 150, 0.000268 s for one input
+within budget: 9.32e+03 samples/s in batches of 150, 0.000279 s for one input
 
 Assumes: Timings hold for this machine, this load, and these batch sizes only.
 
-- `median_batch_seconds`: 0.01272
-- `throughput_samples_per_s`: 1.18e+04
-- `batch_seconds_per_sample`: 8.478e-05
-- `latency_single_s`: 0.0002678
+- `median_batch_seconds`: 0.01609
+- `throughput_samples_per_s`: 9320
+- `batch_seconds_per_sample`: 0.0001073
+- `latency_single_s`: 0.0002788
 - `n_samples`: 150
 - `min_throughput`: 100
 

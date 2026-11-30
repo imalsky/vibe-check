@@ -28,7 +28,7 @@ img{max-width:100%;height:auto;}
 <body>
 <h1>vibe-check report: Lorenz trajectory MLP</h1>
 <p>Overall: <span class="status st-warn">WARN</span> (10 of 12 checks ran, 2 skipped)</p>
-<p class="run">vibecheck 0.1.0; numpy 2.5.3; Python 3.12.14; Darwin arm64; 2026-10-04; rows: train 5000, val 1294, test 1688; input (3,), output (18,)</p>
+<p class="run">vibecheck 0.1.0; numpy 2.5.5; Python 3.12.14; Darwin arm64; 2026-11-30; rows: train 5000, val 1294, test 1688; input (3,), output (18,)</p>
 <table class="overview">
 <tr><th>check</th><th>status</th><th>summary</th></tr>
 <tr><td><a href="#check-distribution-drift">distribution.drift</a></td><td><span class="status st-warn">WARN</span></td><td>moderate marginal drift (max KS 0.12, warn line 0.10) vs X_val at x; 67% of features shifted</td></tr>
@@ -40,7 +40,7 @@ img{max-width:100%;height:auto;}
 <tr><td><a href="#check-error-by-input">error.by_input</a></td><td><span class="status st-pass">PASS</span></td><td>error is spread evenly across the inputs (worst bin 1.6x the rest, overall RMSE 0.156)</td></tr>
 <tr><td><a href="#check-model-determinism">model.determinism</a></td><td><span class="status st-pass">PASS</span></td><td>predict is repeatable and independent of the batch size</td></tr>
 <tr><td><a href="#check-export-roundtrip">export.roundtrip</a></td><td><span class="status st-pass">PASS</span></td><td>exported model matches in-memory model (max abs diff 2.9e-06)</td></tr>
-<tr><td><a href="#check-speed-inference">speed.inference</a></td><td><span class="status st-pass">PASS</span></td><td>within budget: 1.33e+06 samples/s in batches of 1688, 3.7e-05 s for one input</td></tr>
+<tr><td><a href="#check-speed-inference">speed.inference</a></td><td><span class="status st-pass">PASS</span></td><td>within budget: 1.28e+06 samples/s in batches of 1688, 3.95e-05 s for one input</td></tr>
 <tr><td><a href="#check-error-field">error.field</a></td><td><span class="status st-skip">SKIP</span></td><td>skipped: output with per-sample shape (18,) is not treated as a spatial field; set metadata[&#x27;error_field&#x27;][&#x27;is_field&#x27;] = True if it is one (a 1-D profile, say)</td></tr>
 <tr><td><a href="#check-constraints-physical">constraints.physical</a></td><td><span class="status st-skip">SKIP</span></td><td>skipped: need metadata[&#x27;constraints&#x27;] and predictions (predict with X_test, or y_pred)</td></tr>
 </table>
@@ -211,13 +211,13 @@ The warn line 0.100 is the KS critical value corrected for 3 feature(s) and thes
 </section>
 <section class="check" id="check-speed-inference">
 <h2>speed.inference <span class="status st-pass">PASS</span></h2>
-<p>within budget: 1.33e+06 samples/s in batches of 1688, 3.7e-05 s for one input</p>
+<p>within budget: 1.28e+06 samples/s in batches of 1688, 3.95e-05 s for one input</p>
 <p class="assumes">Assumes: Timings hold for this machine, this load, and these batch sizes only.</p>
 <ul class="metrics">
-<li>median_batch_seconds: 0.001269</li>
-<li>throughput_samples_per_s: 1.33e+06</li>
-<li>batch_seconds_per_sample: 7.519e-07</li>
-<li>latency_single_s: 3.7e-05</li>
+<li>median_batch_seconds: 0.001316</li>
+<li>throughput_samples_per_s: 1.283e+06</li>
+<li>batch_seconds_per_sample: 7.796e-07</li>
+<li>latency_single_s: 3.95e-05</li>
 <li>n_samples: 1688</li>
 <li>min_throughput: 10000</li>
 </ul>

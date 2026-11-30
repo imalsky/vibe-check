@@ -2,7 +2,7 @@
 
 Overall: **WARN** (10 of 12 checks ran, 2 skipped)
 
-vibecheck 0.1.0; numpy 2.5.3; Python 3.12.14; Darwin arm64; 2026-10-04; rows: train 5000, val 1294, test 1688; input (3,), output (18,)
+vibecheck 0.1.0; numpy 2.5.5; Python 3.12.14; Darwin arm64; 2026-11-30; rows: train 5000, val 1294, test 1688; input (3,), output (18,)
 
 | check | status | summary |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ vibecheck 0.1.0; numpy 2.5.3; Python 3.12.14; Darwin arm64; 2026-10-04; rows: tr
 | error.by_input | PASS | error is spread evenly across the inputs (worst bin 1.6x the rest, overall RMSE 0.156) |
 | model.determinism | PASS | predict is repeatable and independent of the batch size |
 | export.roundtrip | PASS | exported model matches in-memory model (max abs diff 2.9e-06) |
-| speed.inference | PASS | within budget: 1.33e+06 samples/s in batches of 1688, 3.7e-05 s for one input |
+| speed.inference | PASS | within budget: 1.28e+06 samples/s in batches of 1688, 3.95e-05 s for one input |
 | error.field | SKIP | skipped: output with per-sample shape (18,) is not treated as a spatial field; set metadata['error_field']['is_field'] = True if it is one (a 1-D profile, say) |
 | constraints.physical | SKIP | skipped: need metadata['constraints'] and predictions (predict with X_test, or y_pred) |
 
@@ -188,14 +188,14 @@ Assumes: The exported callable takes the same raw inputs as predict and applies 
 - `rtol`: 0.001
 
 ## speed.inference - PASS
-within budget: 1.33e+06 samples/s in batches of 1688, 3.7e-05 s for one input
+within budget: 1.28e+06 samples/s in batches of 1688, 3.95e-05 s for one input
 
 Assumes: Timings hold for this machine, this load, and these batch sizes only.
 
-- `median_batch_seconds`: 0.001269
-- `throughput_samples_per_s`: 1.33e+06
-- `batch_seconds_per_sample`: 7.519e-07
-- `latency_single_s`: 3.7e-05
+- `median_batch_seconds`: 0.001316
+- `throughput_samples_per_s`: 1.283e+06
+- `batch_seconds_per_sample`: 7.796e-07
+- `latency_single_s`: 3.95e-05
 - `n_samples`: 1688
 - `min_throughput`: 10000
 

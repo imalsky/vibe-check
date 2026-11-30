@@ -9,8 +9,8 @@
   },
   "run": {
     "vibecheck": "0.1.0",
-    "numpy": "2.5.3",
-    "timestamp": "2026-10-04T02:29:49Z",
+    "numpy": "2.5.5",
+    "timestamp": "2026-11-30T19:11:32Z",
     "splits": {
       "train": 4452,
       "val": 954,
@@ -197,14 +197,14 @@
     {
       "name": "speed.inference",
       "status": "pass",
-      "summary": "within budget: 2.47e+06 samples/s in batches of 954, 3.48e-05 s for one input",
+      "summary": "within budget: 2.46e+06 samples/s in batches of 954, 3.34e-05 s for one input",
       "action": "",
       "assumes": "Timings hold for this machine, this load, and these batch sizes only.",
       "metrics": {
-        "median_batch_seconds": 0.0003856670227833092,
-        "throughput_samples_per_s": 2473636.436724885,
-        "batch_seconds_per_sample": 4.0426312660724237e-07,
-        "latency_single_s": 3.4791999496519566e-05,
+        "median_batch_seconds": 0.00038787499943282455,
+        "throughput_samples_per_s": 2459555.2726909425,
+        "batch_seconds_per_sample": 4.065775675396484e-07,
+        "latency_single_s": 3.337499947519973e-05,
         "n_samples": 954.0,
         "min_throughput": 10000.0
       },

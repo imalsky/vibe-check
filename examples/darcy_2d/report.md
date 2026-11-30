@@ -2,7 +2,7 @@
 
 Overall: **WARN** (12 of 12 checks ran)
 
-vibecheck 0.1.0; numpy 2.5.3; Python 3.12.14; Darwin arm64; 2026-10-04; rows: train 400, val 100, test 100; input (32, 32), output (32, 32)
+vibecheck 0.1.0; numpy 2.5.5; Python 3.12.14; Darwin arm64; 2026-11-30; rows: train 400, val 100, test 100; input (32, 32), output (32, 32)
 
 | check | status | summary |
 | --- | --- | --- |
@@ -17,7 +17,7 @@ vibecheck 0.1.0; numpy 2.5.3; Python 3.12.14; Darwin arm64; 2026-10-04; rows: tr
 | constraints.physical | PASS | all declared physical constraints satisfied |
 | model.determinism | PASS | predict is repeatable and independent of the batch size |
 | export.roundtrip | PASS | exported model matches in-memory model (max abs diff 0) |
-| speed.inference | PASS | within budget: 1.74e+03 samples/s in batches of 100, 0.00153 s for one input |
+| speed.inference | PASS | within budget: 1.72e+03 samples/s in batches of 100, 0.00139 s for one input |
 
 ## calibration.coverage - WARN
 intervals hold in the bulk (coverage gap 0.02), but 0.8% of values fall beyond 3 sigma against 0.27%: the tails are too narrow
@@ -199,14 +199,14 @@ Assumes: The exported callable takes the same raw inputs as predict and applies 
 - `rtol`: 0.001
 
 ## speed.inference - PASS
-within budget: 1.74e+03 samples/s in batches of 100, 0.00153 s for one input
+within budget: 1.72e+03 samples/s in batches of 100, 0.00139 s for one input
 
 Assumes: Timings hold for this machine, this load, and these batch sizes only.
 
-- `median_batch_seconds`: 0.05732
-- `throughput_samples_per_s`: 1745
-- `batch_seconds_per_sample`: 0.0005732
-- `latency_single_s`: 0.001529
+- `median_batch_seconds`: 0.05814
+- `throughput_samples_per_s`: 1720
+- `batch_seconds_per_sample`: 0.0005814
+- `latency_single_s`: 0.001394
 - `n_samples`: 100
 - `min_throughput`: 100
 
