@@ -125,35 +125,57 @@ def get_array(context: dict[str, Any], key: str) -> np.ndarray | None:
     return np.asarray(value, dtype=float)
 
 
-def to_numpy(value: Any) -> np.ndarray:
-    """Convert a model output to a float ndarray.
+def to_numpy(value: Any, *, copy: bool = True) -> np.ndarray:
+    """Convert a model output to a float ndarray, a copy unless ``copy`` is False.
 
     Torch tensors need ``detach()`` and ``cpu()`` first; both are called when
     present, so no framework is imported here. Anything numpy can read works.
+    The copy keeps a later call that reuses its output buffer from changing
+    this result. Complex values raise ``TypeError``: casting them to float
+    would drop the imaginary part.
     """
     if hasattr(value, "detach"):
         value = value.detach()
     if hasattr(value, "cpu"):
         value = value.cpu()
-    return np.asarray(value, dtype=float)
+    arr = np.asarray(value)
+    if np.iscomplexobj(arr):
+        raise TypeError(
+            f"got complex values (dtype {arr.dtype}); pass the real and imaginary parts "
+            "as separate outputs"
+        )
+    return np.array(arr, dtype=float) if copy else np.asarray(arr, dtype=float)
 
 
 def run_predict(predict: Any, x: Any) -> tuple[np.ndarray | None, Any, str | None]:
     """Call ``predict`` once on ``x``. Returns ``(y_pred, predicted_std, error)``.
 
-    A ``(mean, std)`` return is split into the first two. A raised call gives
+    A tuple of two is ``(mean, std)``; a list is one output. A raised call gives
     ``(None, None, "predict raised: ...")``, and a call that returns None,
     as a function with no ``return`` statement does, gives ``RETURNED_NONE``.
+    An output that is not a real array (ragged, complex) or that does not have
+    one row per input row is an error too, so every check reports it.
     """
+    x = np.asarray(x)
     try:
-        out = predict(np.asarray(x))
+        out = predict(x)
     except Exception as exc:
         return None, None, f"predict raised: {exc!r}"
     if out is None:
         return None, None, RETURNED_NONE
-    if isinstance(out, (tuple, list)) and len(out) == 2:
-        return to_numpy(out[0]), to_numpy(out[1]), None
-    return to_numpy(out), None, None
+    try:
+        if isinstance(out, tuple) and len(out) == 2:
+            mean, std = to_numpy(out[0]), to_numpy(out[1])
+        else:
+            mean, std = to_numpy(out), None
+    except (TypeError, ValueError) as exc:
+        return None, None, f"predict returned an output that is not a real array: {exc}"
+    if x.ndim >= 1 and (mean.ndim == 0 or mean.shape[0] != x.shape[0]):
+        return None, None, (
+            f"predict returned shape {mean.shape} for {x.shape[0]} input rows; it must "
+            "return one output row per input row"
+        )
+    return mean, std, None
 
 
 def predictions(context: dict[str, Any]) -> tuple[np.ndarray | None, Any, str | None]:

@@ -56,3 +56,48 @@ def test_split_whose_inputs_and_targets_differ_in_rows_is_refused(split):
     data[f"y_{split}"] = np.zeros((20, 1))
     with pytest.raises(ValueError, match=f"X_{split} has 30 rows but y_{split} has 20"):
         vc.check(_predict, **data)
+
+
+@pytest.mark.parametrize(
+    "bad_output",
+    [
+        lambda x: _predict(x) + 1000j,  # complex: a float cast would drop the error
+        lambda x: [[1.0], [2.0, 3.0]] * (len(x) // 2),  # ragged
+        lambda x: _predict(x)[:5],  # too few rows
+        lambda x: [1.0, 2.0],  # a list is one output, not (mean, std)
+    ],
+)
+def test_predict_output_that_is_not_one_real_row_per_input_fails_every_output_check(bad_output):
+    data = _data()
+    report = vc.check(bad_output, metadata={"constraints": [{"type": "positivity"}]}, **data)
+    statuses = {r.name: r.status for r in report.results}
+    for name in ("error.pointwise", "constraints.physical", "model.determinism"):
+        assert statuses[name] is vc.Status.FAIL, (name, statuses[name])
+    assert vc.Status.ERROR not in statuses.values()
+
+
+def test_complex_array_argument_is_refused_by_name():
+    data = _data()
+    data["y_test"] = data["y_test"] + 0j
+    with pytest.raises(TypeError, match="y_test holds complex values"):
+        vc.check(_predict, **data)
+
+
+def test_nan_threshold_is_refused_by_name():
+    with pytest.raises(ValueError, match=r"metadata\['coverage'\]\['fail_frac'\] is NaN"):
+        vc.check(_predict, metadata={"coverage": {"fail_frac": float("nan")}}, **_data())
+
+
+def test_predict_that_reuses_its_output_buffer_is_caught_by_determinism():
+    data = _data()
+    buffer = np.zeros((len(data["X_test"]), 1))
+    calls = [0]
+
+    def predict(x):
+        calls[0] += 1
+        out = buffer[: len(x)]
+        out[:] = _predict(x) + calls[0]  # every call changes, and overwrites the last result
+        return out
+
+    statuses = {r.name: r.status for r in vc.check(predict, **data).results}
+    assert statuses["model.determinism"] is vc.Status.FAIL

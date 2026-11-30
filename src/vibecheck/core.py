@@ -409,6 +409,33 @@ _METADATA_KEYS: dict[str, set[str] | None] = {
 }
 
 
+def _refuse_complex(arrays: dict[str, Any]) -> None:
+    """Raise TypeError for an array argument with complex values; casting would drop them."""
+    for label, value in arrays.items():
+        if value is not None and np.iscomplexobj(value):
+            raise TypeError(
+                f"{label} holds complex values; vibe-check compares real numbers, so pass "
+                "the real and imaginary parts as separate features or outputs"
+            )
+
+
+def _refuse_nan_settings(metadata: dict[str, Any]) -> None:
+    """Raise ValueError for a NaN threshold: NaN compares False, so it would pass anything."""
+    settings = [
+        (f"metadata[{key!r}][{sub!r}]", value)
+        for key, known in _METADATA_KEYS.items()
+        if known is not None and isinstance(metadata.get(key), dict)
+        for sub, value in metadata[key].items()
+        if sub in known
+    ]
+    for i, spec in enumerate(metadata.get("constraints") or []):
+        if isinstance(spec, dict):
+            settings += [(f"metadata['constraints'][{i}][{k!r}]", v) for k, v in spec.items()]
+    for label, value in settings:
+        if isinstance(value, (int, float, np.number)) and np.isnan(value):
+            raise ValueError(f"{label} is NaN; set a number or leave the key out for the default")
+
+
 def _warn_unknown_metadata_keys(metadata: dict[str, Any]) -> None:
     unknown = sorted(set(metadata) - set(_METADATA_KEYS))
     if unknown:
@@ -463,8 +490,9 @@ def check(
 
     Arguments that cannot be meant are refused before any check runs:
     ``ValueError`` for an ``X`` and ``y`` of one split with different numbers
-    of rows, or an unknown name in ``skip``; ``TypeError`` for a ``metadata``
-    that is not a dict. Unrecognized top-level ``metadata`` keys trigger a
+    of rows, an unknown name in ``skip``, or a NaN threshold in ``metadata``;
+    ``TypeError`` for a ``metadata`` that is not a dict, or for an array with
+    complex values. Unrecognized top-level ``metadata`` keys trigger a
     ``UserWarning``. The keys, and the check that reads each:
 
     - ``normalization``: ``{"mean", "std", "rtol"}``, the input scaler
@@ -527,6 +555,18 @@ def check(
     report = Report()
     metadata = metadata or {}
     _warn_unknown_metadata_keys(metadata)
+    scalers = {
+        f"metadata[{key!r}][{stat!r}]": (metadata.get(key) or {}).get(stat)
+        for key in ("normalization", "target_normalization")
+        for stat in ("mean", "std")
+        if isinstance(metadata.get(key), dict)
+    }
+    _refuse_complex({
+        "X_train": X_train, "y_train": y_train, "X_val": X_val, "y_val": y_val,
+        "X_test": X_test, "y_test": y_test, "y_pred": y_pred,
+        "metadata['predicted_std']": metadata.get("predicted_std"), **scalers,
+    })
+    _refuse_nan_settings(metadata)
     y_pred_std = predict_error = None
     y_pred_supplied = y_pred is not None
     if y_pred_supplied:

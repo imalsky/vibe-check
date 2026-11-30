@@ -128,15 +128,15 @@ inference.assumes = (
 def _median_time(predict: Any, x: np.ndarray, warmup: int, repeats: int) -> float:
     """Median wall time of ``to_numpy(predict(x))`` over ``repeats`` calls after ``warmup``."""
     for _ in range(warmup):
-        to_numpy(_first(predict(x)))
+        to_numpy(_first(predict(x)), copy=False)
     times = []
     for _ in range(repeats):
         start = time.perf_counter()
-        to_numpy(_first(predict(x)))
+        to_numpy(_first(predict(x)), copy=False)
         times.append(time.perf_counter() - start)
     return float(np.median(times))
 
 
 def _first(out: Any) -> Any:
     """The mean of a ``(mean, std)`` return, or the output itself."""
-    return out[0] if isinstance(out, (tuple, list)) and len(out) == 2 else out
+    return out[0] if isinstance(out, tuple) and len(out) == 2 else out

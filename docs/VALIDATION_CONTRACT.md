@@ -22,7 +22,8 @@ callable:
 predict: Callable[[ArrayLike], ArrayLike]   # X -> y_hat, batched
 ```
 
-It may also return `(mean, std)`. The orchestrator calls it once on
+It may also return a tuple `(mean, std)`; a list is read as one output.
+The output must hold real numbers and one row per input row. The orchestrator calls it once on
 `X_test`, converts torch or jax outputs to numpy, and shares the result with
 every check; `model.determinism` calls it twice more and `speed.inference`
 times it separately. Saved predictions for `X_test` can be passed as
@@ -80,10 +81,12 @@ per-check listing.
 a string, and an unknown name raises `ValueError`.
 
 `check` refuses arguments that cannot be meant, before any check runs: an
-`X` and `y` of one split with different numbers of rows raise `ValueError`,
-and a `metadata` that is not a dict raises `TypeError`. A `predict` that
-returns None, as a function with no `return` statement does, is a FAIL of
-every check that uses it, worded as such.
+`X` and `y` of one split with different numbers of rows, or a NaN threshold
+in `metadata`, raise `ValueError`; a `metadata` that is not a dict, or an
+array argument with complex values, raises `TypeError`. A `predict` that
+returns None, as a function with no `return` statement does, or that
+returns complex values, a ragged list, or a number of rows other than its
+input's, is a FAIL of every check that uses it, worded as such.
 
 ## The core checks
 

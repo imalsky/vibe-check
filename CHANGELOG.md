@@ -15,6 +15,16 @@ Fixes from a review of 0.1.0. Each has a regression test.
   match `y_test`, had none.
 - The run block records `y_pred_supplied` whenever `y_pred` is given, also
   when `predict` is passed beside it.
+- Outputs of `predict` are copied, so a model that reuses its output buffer
+  can no longer change an earlier result; `model.determinism` now catches
+  such a model.
+- A `predict` output with complex values, ragged rows, or a number of rows
+  other than its input's is a FAIL of every check that uses it; before, a
+  complex output passed with its imaginary error dropped and a ragged one
+  stopped the whole report. Only a tuple of two is read as `(mean, std)`.
+- `check` refuses complex array arguments (`TypeError`) and NaN thresholds
+  in `metadata` (`ValueError`), naming the argument; a NaN threshold made a
+  check pass anything.
 
 ## 0.1.0 (2026-11-30)
 
