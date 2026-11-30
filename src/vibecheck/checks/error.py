@@ -622,8 +622,9 @@ def by_input(**context: Any) -> CheckResult:
             continue
         if j < 20:
             detail_lines.append(
-                f"- {labels[j]}: worst bin {_bin_text(best[2], best[3])}, "
-                f"RMSE {best[4]:.3g}, {best[0]:.1f}x the rest"
+                f"- {labels[j]}: worst bin "
+                + (f"at {best[2]:.3g}" if best[2] == best[3] else f"[{best[2]:.3g}, {best[3]:.3g}]")
+                + f", RMSE {best[4]:.3g}, {best[0]:.1f}x the rest"
             )
         if worst is None or best[0] > worst[0]:
             worst = best
