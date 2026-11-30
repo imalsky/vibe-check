@@ -44,7 +44,10 @@ def test_nested_metadata_keys_in_the_check_docstring_match_the_code():
         if known is None:
             continue
         doc = core.check.__doc__
-        listed = re.search(rf"``{key}``: ``\{{(.*?)\}}``", doc, re.S)
-        if listed is None:  # target_normalization is described as "the same" as normalization
+        listed = re.search(rf"``{key}``:\s+``\{{(.*?)\}}``", doc, re.S)
+        if key == "target_normalization":  # described as "the same" as normalization
+            assert listed is None and re.search(r"``target_normalization``: the same", doc)
+            assert known == core._METADATA_KEYS["normalization"]
             continue
+        assert listed is not None, f"the check docstring does not list the keys of {key}"
         assert set(re.findall(r'"(\w+)"', listed.group(1))) == known, key

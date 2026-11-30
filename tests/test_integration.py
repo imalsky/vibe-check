@@ -63,8 +63,8 @@ def test_clean_surrogate_has_no_failures():
     predict, data, sigma = _fitted_surrogate()
     report = vc.check(predict, metadata=_clean_metadata(predict, data, sigma), **data)
     statuses = {r.name: r.status for r in report.results}
-    failed = {n: s for n, s in statuses.items() if s is vc.Status.FAIL}
-    assert not failed, f"unexpected failures: {failed}"
+    bad = {n: s for n, s in statuses.items() if s in (vc.Status.FAIL, vc.Status.ERROR)}
+    assert not report.failed, f"unexpected failures or errors: {bad}"
     assert statuses["error.field"] is vc.Status.SKIP
 
 
