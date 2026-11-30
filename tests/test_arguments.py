@@ -85,9 +85,17 @@ def test_complex_array_argument_is_refused_by_name():
         vc.check(_predict, **data)
 
 
-def test_nan_threshold_is_refused_by_name():
+@pytest.mark.parametrize("nan", [float("nan"), np.float32("nan"), np.array(np.nan)])
+def test_nan_threshold_is_refused_by_name(nan):
     with pytest.raises(ValueError, match=r"metadata\['coverage'\]\['fail_frac'\] is NaN"):
-        vc.check(_predict, metadata={"coverage": {"fail_frac": float("nan")}}, **_data())
+        vc.check(_predict, metadata={"coverage": {"fail_frac": nan}}, **_data())
+
+
+def test_nan_scaler_statistics_stay_a_check_error_not_a_refusal():
+    data = _data()
+    meta = {"normalization": {"mean": float("nan"), "std": 1.0}}
+    report = vc.check(_predict, metadata=meta, **data)
+    assert {r.name: r.status for r in report.results}["leakage.normalization"] is vc.Status.ERROR
 
 
 def test_predict_that_reuses_its_output_buffer_is_caught_by_determinism():

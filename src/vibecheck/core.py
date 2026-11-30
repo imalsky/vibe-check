@@ -409,6 +409,11 @@ _METADATA_KEYS: dict[str, set[str] | None] = {
 }
 
 
+# Scaler statistics are data, not settings: the normalization check reports bad ones.
+_NOT_SETTINGS = {"mean", "std"}
+_CONSTRAINT_NUMBERS = ("tol", "low", "high", "value")
+
+
 def _refuse_nan_settings(metadata: dict[str, Any]) -> None:
     """Raise ValueError for a NaN threshold: NaN compares False, so it would pass anything."""
     settings = [
@@ -416,13 +421,18 @@ def _refuse_nan_settings(metadata: dict[str, Any]) -> None:
         for key, known in _METADATA_KEYS.items()
         if known is not None and isinstance(metadata.get(key), dict)
         for sub, value in metadata[key].items()
-        if sub in known
+        if sub in known - _NOT_SETTINGS
     ]
     for i, spec in enumerate(metadata.get("constraints") or []):
         if isinstance(spec, dict):
-            settings += [(f"metadata['constraints'][{i}][{k!r}]", v) for k, v in spec.items()]
+            settings += [
+                (f"metadata['constraints'][{i}][{k!r}]", spec[k])
+                for k in _CONSTRAINT_NUMBERS
+                if k in spec
+            ]
     for label, value in settings:
-        if isinstance(value, (int, float, np.number)) and np.isnan(value):
+        number = np.asarray(value)
+        if number.ndim == 0 and np.issubdtype(number.dtype, np.floating) and np.isnan(number):
             raise ValueError(f"{label} is NaN; set a number or leave the key out for the default")
 
 
