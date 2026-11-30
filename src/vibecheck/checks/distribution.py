@@ -13,6 +13,7 @@ from .._utils import (
     ks_distance,
     names,
     nn_distances,
+    no_test_rows,
     skip,
     standardizer,
     subsample_rows,
@@ -63,6 +64,8 @@ def coverage(**context: Any) -> CheckResult:
     histogram (nearest-neighbour mode).
     """
     name = "distribution.coverage"
+    if no_test_rows(context):
+        return skip(name, "no test rows")
     metadata = context.get("metadata") or {}
     cfg = metadata.get("coverage") or {}
     user_warn = cfg.get("warn_frac")

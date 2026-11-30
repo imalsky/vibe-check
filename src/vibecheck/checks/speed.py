@@ -8,7 +8,7 @@ from typing import Any
 
 import numpy as np
 
-from .._utils import predict_failed, skip, to_numpy
+from .._utils import no_test_rows, predict_failed, skip, to_numpy
 from ..core import CheckResult, Status
 
 
@@ -34,6 +34,8 @@ def inference(**context: Any) -> CheckResult:
     depends on the machine; the details name it.
     """
     name = "speed.inference"
+    if no_test_rows(context):
+        return skip(name, "no test rows")
     metadata = context.get("metadata") or {}
     cfg = metadata.get("speed") or {}
     predict = context.get("predict")

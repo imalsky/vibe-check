@@ -14,6 +14,7 @@ from .._utils import (
     get_array,
     match_shape,
     names,
+    no_test_rows,
     nonfinite_targets,
     predict_failed,
     predictions,
@@ -68,6 +69,8 @@ def pointwise(**context: Any) -> CheckResult:
     residual histogram (built from the finite values only).
     """
     name = "error.pointwise"
+    if no_test_rows(context):
+        return skip(name, "no test rows")
     metadata = context.get("metadata") or {}
     cfg = metadata.get("error") or {}
     y_test = get_array(context, "y_test")
@@ -282,6 +285,8 @@ def field(**context: Any) -> CheckResult:
     figures are drawn when predictions are not finite.
     """
     name = "error.field"
+    if no_test_rows(context):
+        return skip(name, "no test rows")
     metadata = context.get("metadata") or {}
     cfg = metadata.get("error_field") or {}
     y_test = get_array(context, "y_test")
@@ -518,6 +523,8 @@ def by_input(**context: Any) -> CheckResult:
     feature.
     """
     name = "error.by_input"
+    if no_test_rows(context):
+        return skip(name, "no test rows")
     metadata = context.get("metadata") or {}
     cfg = metadata.get("error_by_input") or {}
     y_test = get_array(context, "y_test")

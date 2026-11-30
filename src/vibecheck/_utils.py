@@ -123,6 +123,15 @@ def subsample_rows(n: int, cap: int, rng: np.random.Generator) -> np.ndarray:
     return np.sort(rng.choice(n, size=cap, replace=False))
 
 
+def no_test_rows(context: dict[str, Any]) -> bool:
+    """True when ``X_test``, ``y_test``, or ``y_pred`` was given with zero rows."""
+    for key in ("X_test", "y_test", "y_pred"):
+        value = context.get(key)
+        if value is not None and np.ndim(value) >= 1 and np.shape(value)[0] == 0:
+            return True
+    return False
+
+
 def get_array(context: dict[str, Any], key: str) -> np.ndarray | None:
     """Return ``context[key]`` as a float ndarray, or None if it is absent."""
     value = context.get(key)

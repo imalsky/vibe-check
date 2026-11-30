@@ -571,7 +571,7 @@ def check(
     y_pred_supplied = y_pred is not None
     if y_pred_supplied:
         y_pred = to_numpy(y_pred)
-    elif predict is not None and X_test is not None:
+    elif predict is not None and X_test is not None and np.shape(X_test)[:1] != (0,):
         y_pred, y_pred_std, predict_error = run_predict(predict, X_test)
     context = dict(
         predict=predict,

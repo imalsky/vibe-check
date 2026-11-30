@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 
-from .._utils import predict_failed, run_predict, skip
+from .._utils import no_test_rows, predict_failed, run_predict, skip
 from ..core import CheckResult, Status
 
 
@@ -34,6 +34,8 @@ def determinism(**context: Any) -> CheckResult:
     SKIPs.
     """
     name = "model.determinism"
+    if no_test_rows(context):
+        return skip(name, "no test rows")
     metadata = context.get("metadata") or {}
     cfg = metadata.get("determinism") or {}
     predict, x_test = context.get("predict"), context.get("X_test")

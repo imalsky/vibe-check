@@ -13,6 +13,7 @@ from .._utils import (
     NEED_PREDICTIONS,
     get_array,
     match_shape,
+    no_test_rows,
     nonfinite_targets,
     predict_failed,
     predictions,
@@ -56,6 +57,8 @@ def coverage(**context: Any) -> CheckResult:
     ``metadata['make_figures'] = True`` for a reliability plot.
     """
     name = "calibration.coverage"
+    if no_test_rows(context):
+        return skip(name, "no test rows")
     metadata = context.get("metadata") or {}
     cfg = metadata.get("calibration") or {}
     y_test = get_array(context, "y_test")

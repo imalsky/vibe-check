@@ -276,8 +276,9 @@ def split_overlap(**context: Any) -> CheckResult:
         for key in ("X_train", "X_val", "X_test")
         if context.get(key) is not None
     }
+    raw = {key: x for key, x in raw.items() if x.shape[0] > 0}  # an empty split shares nothing
     if len(raw) < 2:
-        return skip(name, "need at least two of X_train / X_val / X_test")
+        return skip(name, "need at least two non-empty splits of X_train / X_val / X_test")
 
     ref = raw.get("X_train")
     if ref is None:

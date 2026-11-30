@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 
-from .._utils import predict_failed, predictions, run_predict, skip
+from .._utils import no_test_rows, predict_failed, predictions, run_predict, skip
 from ..core import CheckResult, Status
 
 
@@ -27,6 +27,8 @@ def roundtrip(**context: Any) -> CheckResult:
     ``metadata['exported_predict']``; SKIPs otherwise.
     """
     name = "export.roundtrip"
+    if no_test_rows(context):
+        return skip(name, "no test rows")
     metadata = context.get("metadata") or {}
     cfg = metadata.get("export") or {}
     exported = metadata.get("exported_predict")

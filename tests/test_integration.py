@@ -255,3 +255,27 @@ def test_run_block_records_saved_predictions_even_beside_predict():
     report = vc.check(predict, y_pred=predict(data["X_test"]), **data)
     assert report.run["y_pred_supplied"] is True
     assert "from saved predictions" in report.to_markdown()
+
+
+def test_empty_test_split_skips_the_test_row_checks_and_never_calls_predict():
+    rng = np.random.default_rng(0)
+    train, empty = rng.normal(size=(30, 8, 8)), np.zeros((0, 8, 8))
+
+    def predict(x):
+        if len(x) == 0:
+            raise AssertionError("predict was called on an empty batch")
+        return np.asarray(x)
+
+    meta = {"constraints": [{"type": "positivity"}], "exported_predict": predict,
+            "speed": {"min_throughput": 1.0}, "predicted_std": 0.1}
+    for kwargs in ({"predict": predict}, {"y_pred": empty}):
+        report = vc.check(X_train=train, y_train=train, X_val=train[:10],
+                          X_test=empty, y_test=empty, metadata=meta, **kwargs)
+        statuses = {r.name: r.status for r in report.results}
+        test_row_checks = ("error.pointwise", "error.field", "error.by_input",
+                           "calibration.coverage", "constraints.physical",
+                           "model.determinism", "export.roundtrip", "speed.inference",
+                           "distribution.coverage")
+        for name in test_row_checks:
+            assert statuses[name] is vc.Status.SKIP, (kwargs.keys(), name, statuses[name])
+        assert statuses["leakage.split_overlap"] is not vc.Status.ERROR

@@ -12,6 +12,8 @@ before 1.0 as feedback comes in.
 2. Every check runs on its own, is inexpensive unless figures are requested,
    and reports what it did and did not test.
 3. A check that cannot run reports `SKIP`, which is distinct from `PASS`.
+   An empty test split is such a case for every check that judges test
+   rows.
 
 ## What a check sees
 

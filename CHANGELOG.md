@@ -36,6 +36,10 @@ Fixes from a review of 0.1.0. Each has a regression test.
   into a FAIL: constraints without `metadata['constraints']`, the error and
   calibration checks without `y_test`, and `speed.inference` without a
   budget SKIP, as the SKIP rule says.
+- An empty test split makes every check that judges test rows SKIP with
+  "no test rows", and `predict` is not called on an empty batch. Before,
+  some checks passed, failed, or raised. `leakage.split_overlap` leaves an
+  empty split out.
 
 ## 0.1.0 (2026-11-30)
 

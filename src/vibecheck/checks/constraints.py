@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 
-from .._utils import predict_failed, predictions, skip
+from .._utils import no_test_rows, predict_failed, predictions, skip
 from ..core import CheckResult, Status
 
 
@@ -41,6 +41,8 @@ def physical(**context: Any) -> CheckResult:
     SKIPs otherwise.
     """
     name = "constraints.physical"
+    if no_test_rows(context):
+        return skip(name, "no test rows")
     metadata = context.get("metadata") or {}
     specs = metadata.get("constraints")
     cfg = metadata.get("constraints_config") or {}
