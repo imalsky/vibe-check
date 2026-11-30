@@ -38,7 +38,9 @@ First functional release.
   per output channel. `calibration.coverage` rejects a negative or
   non-finite std and warns when the tails beyond 3 sigma miss far more
   often than a Gaussian's. `constraints.physical` counts NaN outputs as
-  violations and raises on an unknown constraint type. `speed.inference`
+  violations and raises on an unknown constraint type. The error and
+  calibration checks fail on a `y_test` with NaN or inf and say so, instead
+  of passing on a NaN error. `speed.inference`
   budgets single-input latency separately from batch throughput. `error.field` reports the
   error in three wavenumber bands on outputs with two or more trailing axes
   (a `(n, L)` output is a field only when `is_field` says so);

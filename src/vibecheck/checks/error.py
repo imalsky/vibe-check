@@ -14,6 +14,7 @@ from .._utils import (
     get_array,
     match_shape,
     names,
+    nonfinite_targets,
     predictions,
     same_sample_shape,
     shape_mismatch,
@@ -42,7 +43,8 @@ def pointwise(**context: Any) -> CheckResult:
 
     Verdict:
 
-    - predictions with NaN/inf, a shape mismatch, or a raised ``predict`` -> FAIL;
+    - predictions or ``y_test`` with NaN/inf, a shape mismatch, or a raised
+      ``predict`` -> FAIL;
     - an RMSE budget ``metadata['error']['max_rmse']`` that is exceeded -> FAIL;
     - skill at or below zero on any channel (no better than predicting the
       mean) -> FAIL;
@@ -78,6 +80,8 @@ def pointwise(**context: Any) -> CheckResult:
     if aligned is None:
         return shape_mismatch(name, y_hat.shape, y_true.shape)
     y_hat = aligned
+    if not np.isfinite(y_true).all():
+        return nonfinite_targets(name, y_true)
 
     all_finite = bool(np.isfinite(y_hat).all())
     yt = y_true.ravel()
@@ -256,7 +260,8 @@ def field(**context: Any) -> CheckResult:
     the high band when its share is at least ``min_band_share`` (default
     1e-4).
 
-    Verdict: NaN/inf or shape mismatch -> FAIL; field RMSE above the budget
+    Verdict: NaN/inf in predictions or ``y_test``, or a shape mismatch ->
+    FAIL; field RMSE above the budget
     ``max_rmse``, when one is set -> FAIL; no skill vs the mean field ->
     FAIL; mean percent error above ``fail_pct`` (default 20) -> FAIL; above
     ``warn_pct`` (default 5) -> WARN; high-band relative error above
@@ -296,6 +301,8 @@ def field(**context: Any) -> CheckResult:
     if aligned is None:
         return shape_mismatch(name, y_hat.shape, y_true.shape)
     y_hat = aligned
+    if not np.isfinite(y_true).all():
+        return nonfinite_targets(name, y_true)
 
     all_finite = bool(np.isfinite(y_hat).all())
     axes = tuple(range(1, y_true.ndim))
@@ -497,7 +504,8 @@ def by_input(**context: Any) -> CheckResult:
 
     Verdict: worst-bin RMSE above ``fail_ratio`` (default 3) times the rest
     -> FAIL; above ``warn_ratio`` (default 2) -> WARN; otherwise PASS. A ratio
-    near 1 means the error is spread evenly. Keys live under
+    near 1 means the error is spread evenly. NaN/inf in predictions or
+    ``y_test`` -> FAIL. Keys live under
     ``metadata['error_by_input']``. Needs ``X_test``, ``y_test``, and
     predictions, and at least 40 test samples; SKIPs otherwise. Set
     ``metadata['make_figures'] = True`` for the per-bin RMSE of the worst
@@ -526,6 +534,8 @@ def by_input(**context: Any) -> CheckResult:
         )
     if n < 40:
         return skip(name, f"need at least 40 test samples to bin the error, got {n}")
+    if not np.isfinite(y_test).all():
+        return nonfinite_targets(name, y_test)
     sq = ((y_hat - y_test) ** 2).reshape(n, -1).mean(axis=1)
     if not np.isfinite(sq).all():
         return CheckResult(

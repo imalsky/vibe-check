@@ -13,6 +13,7 @@ from .._utils import (
     NEED_PREDICTIONS,
     get_array,
     match_shape,
+    nonfinite_targets,
     predictions,
     shape_mismatch,
     skip,
@@ -47,11 +48,11 @@ def coverage(**context: Any) -> CheckResult:
     the report says that rescaling the std cannot fix both.
 
     FAIL also covers a raised ``predict``, a mean or std whose shape cannot be
-    aligned with ``y_test`` (the rule is in ``_utils.match_shape``), a mean
-    with NaN or inf, and a std with negative or non-finite values. A std of
-    exactly zero is allowed: it covers only an exact prediction. SKIPs when no
-    uncertainty is given. Set ``metadata['make_figures'] = True`` for a
-    reliability plot.
+    aligned with ``y_test`` (the rule is in ``_utils.match_shape``), a
+    ``y_test`` or mean with NaN or inf, and a std with negative or non-finite
+    values. A std of exactly zero is allowed: it covers only an exact
+    prediction. SKIPs when no uncertainty is given. Set
+    ``metadata['make_figures'] = True`` for a reliability plot.
     """
     name = "calibration.coverage"
     metadata = context.get("metadata") or {}
@@ -84,6 +85,8 @@ def coverage(**context: Any) -> CheckResult:
             return shape_mismatch(name, std.shape, y_true.shape, what="predicted std")
         std = aligned
 
+    if not np.isfinite(y_true).all():
+        return nonfinite_targets(name, y_true)
     if not np.isfinite(mean).all():
         return CheckResult(
             name=name, status=Status.FAIL, summary="predictions contain NaN or inf",

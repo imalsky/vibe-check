@@ -49,6 +49,24 @@ def shape_mismatch(
     )
 
 
+def nonfinite_targets(name: str, y_test: np.ndarray) -> CheckResult:
+    """Build the FAIL result for a ``y_test`` that holds NaN or inf.
+
+    One such value makes every pooled error NaN, and NaN compares False with
+    every threshold, so without this a check would pass on an undefined error.
+    """
+    n_bad = int(np.sum(~np.isfinite(y_test)))
+    return CheckResult(
+        name=name,
+        status=Status.FAIL,
+        summary=f"y_test has {n_bad} NaN or inf value(s) of {y_test.size}",
+        action=(
+            "Drop the test rows whose targets are NaN or inf, or fix how the targets "
+            "were loaded."
+        ),
+    )
+
+
 def _squeezed(shape: tuple[int, ...]) -> tuple[int, ...]:
     """Return ``shape`` with size-1 axes removed, e.g. ``(n, 1)`` -> ``(n,)``."""
     return tuple(d for d in shape if d != 1)

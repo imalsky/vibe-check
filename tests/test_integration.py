@@ -178,6 +178,27 @@ def test_raising_predict_fails_the_output_checks_instead_of_erroring():
     assert vc.Status.ERROR not in statuses.values()
 
 
+def test_one_missing_target_fails_the_checks_that_compare_with_y_test():
+    # A NaN in y_test makes every pooled error NaN, and NaN compares False with every
+    # threshold, so the checks must fail and blame the target, not pass or blame the model.
+    rng = np.random.default_rng(0)
+    y_test = rng.normal(3.0, 1.0, size=(200, 16, 16))  # a 2-D field, so error.field runs
+    y_pred = y_test + rng.normal(0.0, 0.01, size=y_test.shape)
+    data = dict(
+        X_test=y_test.reshape(200, -1), y_test=y_test, y_train=y_test, y_pred=y_pred,
+        metadata={"predicted_std": 0.01},
+    )
+    names = ("error.pointwise", "error.field", "error.by_input", "calibration.coverage")
+    clean = {r.name: r for r in vc.check(**data).results}
+    data["y_test"] = y_test.copy()
+    data["y_test"][7, 3, 3] = np.nan  # one value of 51200
+    missing = {r.name: r for r in vc.check(**data).results}
+    for name in names:
+        assert clean[name].status is vc.Status.PASS, (name, clean[name].summary)
+        assert missing[name].status is vc.Status.FAIL, (name, missing[name].summary)
+        assert "y_test has 1 NaN or inf" in missing[name].summary, missing[name].summary
+
+
 def test_skip_leaves_named_checks_out():
     predict, data, sigma = _fitted_surrogate()
     report = vc.check(predict, skip=["speed.inference"], **data)
