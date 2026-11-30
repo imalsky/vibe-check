@@ -19,6 +19,7 @@ from .._utils import (
     predictions,
     shape_mismatch,
     skip,
+    to_numpy,
     want_figures,
 )
 from ..core import CheckResult, Status
@@ -89,7 +90,7 @@ def coverage(**context: Any) -> CheckResult:
     if aligned is None:
         return shape_mismatch(name, mean.shape, y_true.shape)
     mean = aligned
-    std = np.asarray(std, dtype=float)
+    std = to_numpy(std)
     if std.size == 1:
         std = np.full(y_true.shape, float(std.ravel()[0]))
     else:

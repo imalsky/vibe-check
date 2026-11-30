@@ -129,6 +129,7 @@ class _TensorThatRequiresGrad:
 
     def __init__(self, values):
         self.values = np.asarray(values)
+        self.shape, self.ndim = self.values.shape, self.values.ndim
 
     def detach(self):
         return self.values
@@ -159,3 +160,19 @@ def test_a_two_item_list_is_one_output_for_two_rows_not_a_mean_and_std():
 def test_scalar_split_arguments_are_refused():
     with pytest.raises(ValueError, match="y_test is a single number"):
         vc.check(y_test=1.0, y_pred=1.0)
+
+
+def test_test_inputs_and_predicted_std_that_need_detach_are_read():
+    data = _data()
+    data["X_test"] = _TensorThatRequiresGrad(data["X_test"])
+    meta = {"predicted_std": _TensorThatRequiresGrad(np.full((40, 1), 1e-3))}
+    statuses = {r.name: r.status for r in vc.check(_predict, metadata=meta, **data).results}
+    assert statuses["error.pointwise"] is vc.Status.PASS
+    assert statuses["calibration.coverage"] is not vc.Status.ERROR
+
+
+def test_empty_saved_predictions_fail_constraints_beside_a_non_empty_test_split():
+    data = _data()
+    meta = {"constraints": [{"type": "positivity"}]}
+    report = vc.check(X_test=data["X_test"], y_pred=np.empty((0, 1)), metadata=meta)
+    assert {r.name: r.status for r in report.results}["constraints.physical"] is vc.Status.FAIL

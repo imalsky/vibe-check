@@ -109,3 +109,21 @@ def test_speed_fails_a_predict_that_returns_nothing_on_the_timed_calls():
     # Beside saved predictions the shared call never runs, so only the timing sees it.
     report = vc.check(lambda xx: None, X_test=x, y_pred=x[:, :1], metadata=budget)
     assert {r.name: r.status for r in report.results}["speed.inference"] is vc.Status.FAIL
+
+
+def test_speed_checks_each_timed_output_on_its_own():
+    x = np.random.default_rng(1).normal(size=(50, 2))
+    budget = {"speed": {"max_latency_s": 10.0}}
+    saved = x[:, :1]
+
+    def run(predict):
+        report = vc.check(predict, X_test=x, y_pred=saved, metadata=budget)
+        return {r.name: r for r in report.results}["speed.inference"]
+
+    assert "predict returned None" in run(lambda xx: None).summary
+    assert run(lambda xx: np.asarray(xx)[:-1, :1]).status is vc.Status.FAIL  # a row short
+    complex_std = run(lambda xx: (np.asarray(xx)[:, :1], np.asarray(xx)[:, :1] + 1j))
+    assert complex_std.status is vc.Status.FAIL
+    # A squeezed output is one row for one input, so it is timed, not failed.
+    squeezed = run(lambda xx: np.asarray(xx)[:, 0].squeeze())
+    assert squeezed.status is vc.Status.PASS, squeezed.summary

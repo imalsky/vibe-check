@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 
-from .._utils import no_test_rows, predict_failed, predictions, skip
+from .._utils import ACTION_SHAPE, no_test_rows, predict_failed, predictions, skip
 from ..core import CheckResult, Status
 
 
@@ -53,6 +53,14 @@ def physical(**context: Any) -> CheckResult:
     if error:
         return predict_failed(name, error)
     if y_hat is not None and y_hat.shape[:1] == (0,):
+        n_test = max((np.shape(context[k])[0] for k in ("X_test", "y_test")
+                      if context.get(k) is not None and np.ndim(context[k])), default=0)
+        if n_test:
+            return CheckResult(
+                name=name, status=Status.FAIL,
+                summary=f"predictions have 0 rows for {n_test} test rows",
+                action=ACTION_SHAPE,
+            )
         return skip(name, "no test rows")
     if y_hat is None:
         return skip(

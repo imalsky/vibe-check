@@ -121,3 +121,13 @@ def test_by_input_does_not_judge_a_bin_that_tied_edges_left_nearly_empty():
     result = error.by_input(X_test=col[:, None], y_test=y, y_pred=y_pred)
     assert result.status is not vc.Status.FAIL, result.summary
     assert "not judged" in result.details
+
+
+def test_by_input_skip_still_says_which_bins_were_too_thin():
+    col = np.r_[-5.0, np.zeros(95), 1.0, 2.0, 3.0, 4.0]
+    y = np.zeros((col.size, 1))
+    y_pred = y + 1.0
+    y_pred[0] = 100.0
+    result = error.by_input(X_test=col[:, None], y_test=y, y_pred=y_pred)
+    assert result.status is vc.Status.SKIP
+    assert "not judged" in result.details

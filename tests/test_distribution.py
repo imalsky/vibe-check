@@ -366,3 +366,12 @@ def test_drift_figure_leaves_nan_out():
     result = distribution.drift(X_train=x_train, X_test=x_test, metadata={"make_figures": True})
     assert result.status is vc.Status.FAIL, result.summary
     assert result.figures
+
+
+def test_features_left_out_for_too_few_values_do_not_count_as_shifted():
+    rng = np.random.default_rng(2)
+    x_train, x_test = rng.normal(size=(1000, 10)), rng.normal(size=(1000, 10))
+    x_test[:, 0] += 0.2  # a small shift in the one feature that can be judged
+    x_test[3:, 1:] = np.nan  # the other nine keep three finite values each
+    result = distribution.drift(X_train=x_train, X_test=x_test)
+    assert "broad" not in result.summary, result.summary

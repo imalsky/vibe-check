@@ -48,7 +48,8 @@ Fixes from a review of 0.1.0. Each has a regression test.
   budget SKIP, as the SKIP rule says.
 - `speed.inference` checks every timed output: a call that returns None or
   the wrong number of rows is a FAIL, not a fast pass, and a returned std is
-  converted inside the timing too.
+  converted inside the timing too. A squeezed output for a single input row
+  counts as that row.
 - An empty test split makes every check that judges test rows SKIP with
   "no test rows", and `predict` is not called on an empty batch. Before,
   some checks passed, failed, or raised. `leakage.split_overlap` leaves an

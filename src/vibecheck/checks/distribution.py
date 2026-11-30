@@ -496,10 +496,9 @@ def drift(**context: Any) -> CheckResult:
         )
         for label, x in others.items()
     }
-    broad = {
-        label: float(np.mean(ks[~np.isnan(ks)] > single[label][~np.isnan(ks)]))
-        for label, ks in comparisons.items()
-    }
+    # Over every feature: one left out for too few values counts as not shifted.
+    with np.errstate(invalid="ignore"):
+        broad = {label: float(np.mean(ks > single[label])) for label, ks in comparisons.items()}
 
     ranked = []
     for label, ks in comparisons.items():
@@ -624,7 +623,7 @@ def _drift_figure(
         if lo == hi:
             ax_ks.axhline(hi, color=color, lw=1.0, ls=ls, label=f"{kind} line {hi:.2f}")
         else:  # lines differ where features have different numbers of finite values
-            ax_ks.plot(idx, line, color=color, lw=1.0, ls=ls, label=f"{kind} line")
+            ax_ks.step(idx, line, where="mid", color=color, lw=1.0, ls=ls, label=f"{kind} line")
     if n_feat <= 30:
         ax_ks.set_xticks(idx)
         if show_names:

@@ -85,8 +85,9 @@ per-check listing.
 a string, and an unknown name raises `ValueError`.
 
 `check` refuses arguments that cannot be meant, before any check runs: an
-`X` and `y` of one split with different numbers of rows, or a NaN threshold
-in `metadata`, raise `ValueError`; a `metadata` that is not a dict, or an
+`X` and `y` of one split with different numbers of rows, an `X` or `y`
+that is a single number, or a NaN threshold in `metadata`, raise
+`ValueError`; a `metadata` that is not a dict, or an
 array argument with complex values, raises `TypeError`. A `predict` that
 returns None, as a function with no `return` statement does, or that
 returns complex values, a ragged list, or a number of rows other than its

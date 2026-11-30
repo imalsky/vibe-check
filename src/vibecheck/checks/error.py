@@ -636,6 +636,12 @@ def by_input(**context: Any) -> CheckResult:
         if worst is None or best[0] > worst[0]:
             worst = best
     if worst is None:
+        if any("not judged" in line for line in detail_lines):
+            return CheckResult(
+                name=name, status=Status.SKIP,
+                summary="skipped: no bin holds enough rows to be judged",
+                details="\n".join(detail_lines),
+            )
         return skip(name, "no input feature varies enough to bin the error")
     ratio, j, low, high, rmse_bin, rmse_rest = worst
     label = labels[j]

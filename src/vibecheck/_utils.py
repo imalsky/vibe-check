@@ -190,7 +190,7 @@ def run_predict(predict: Any, x: Any) -> tuple[np.ndarray | None, Any, str | Non
     An output that is not a real array (ragged, complex) or that does not have
     one row per input row is an error too, so every check reports it.
     """
-    x = np.asarray(x)
+    x = np.asarray(_detached(x))
     try:
         out = predict(x)
     except Exception as exc:
@@ -204,6 +204,8 @@ def run_predict(predict: Any, x: Any) -> tuple[np.ndarray | None, Any, str | Non
             mean, std = to_numpy(out), None
     except Exception as exc:  # ragged, complex, or too large for a float
         return None, None, f"predict returned an output that is not a real array: {exc!r}"
+    if x.ndim >= 1 and x.shape[0] == 1 and mean.ndim == 0:
+        mean = mean.reshape(1)  # a squeezed output for one input row is that row
     if x.ndim >= 1 and (mean.ndim == 0 or mean.shape[0] != x.shape[0]):
         return None, None, (
             f"predict returned shape {mean.shape} for {x.shape[0]} input rows; it must "

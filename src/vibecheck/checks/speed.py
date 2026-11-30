@@ -157,5 +157,7 @@ def _converted(out: Any, n_rows: int) -> None:
         raise ValueError("predict returned None")
     parts = out if isinstance(out, tuple) and len(out) == 2 else (out,)
     mean = [to_numpy(part, copy=False) for part in parts][0]
+    if mean.ndim == 0 and n_rows == 1:
+        return  # a squeezed output for one input row is that row
     if mean.ndim == 0 or mean.shape[0] != n_rows:
         raise ValueError(f"predict returned shape {mean.shape} for {n_rows} input rows")
