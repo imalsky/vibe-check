@@ -9,4 +9,4 @@ from __future__ import annotations
 from .core import CheckResult, Report, Status, check
 
 __all__ = ["check", "CheckResult", "Report", "Status"]
-__version__ = "0.1.0"
+__version__ = "0.1.1"

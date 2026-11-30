@@ -138,8 +138,8 @@ the gap vibe-check fills.
 
 ## Status
 
-Version 0.1.0 was released on 2026-11-30. The public API may change before
-1.0. See `CHANGELOG.md`.
+The current version, 0.1.1, was released on 2026-11-30. The public API may
+change before 1.0. See `CHANGELOG.md`.
 
 ## Citing
 

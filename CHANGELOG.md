@@ -3,7 +3,7 @@
 Notable changes are recorded here. The project follows semantic versioning.
 While the major version is 0 the public API may change.
 
-## Unreleased
+## 0.1.1 (2026-11-30)
 
 Fixes from a review of 0.1.0. Each has a regression test.
 
