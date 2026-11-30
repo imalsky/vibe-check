@@ -404,9 +404,11 @@ def drift(**context: Any) -> CheckResult:
     when every comparison is left out the check SKIPs. A threshold that is
     given is used as given, however few the rows.
 
-    NaN and inf inputs are left out of each feature's KS distance, and the
-    details count them; the thresholds use the rows a split has for every
-    feature. A split with no finite value for a feature is a FAIL. Drift does not by itself mean the
+    NaN and inf inputs are left out of each feature's KS distance and its
+    plots, and the details count them. Each feature's lines use the finite
+    values it has in both splits, so a sparse feature is left out when it has
+    too few to judge rather than loosening the others. A split with no finite
+    value for a feature is a FAIL. Drift does not by itself mean the
     surrogate is wrong, but it is often why the coverage and error checks
     then fail. Needs ``X_train`` and at least one of ``X_val`` / ``X_test``;
     SKIPs otherwise. Set ``metadata['make_figures'] = True`` for the KS
@@ -435,72 +437,81 @@ def drift(**context: Any) -> CheckResult:
     if not others:
         return skip(name, "need X_val or X_test with matching feature dimensions")
 
-    # NaN and inf are left out of each feature's KS distance, and the rows a split has
-    # for every feature set its threshold. A feature with no finite value cannot be
-    # compared at all.
+    # NaN and inf are left out of each feature's KS distance, and each feature's lines
+    # use the finite rows it has, so one sparse feature neither loosens the lines of the
+    # others nor is judged on too few values. A feature with no finite value is a FAIL.
     detail_lines = []
-    finite_rows = {}
+    counts = {}
     for label, x in {"X_train": x_train, **others}.items():
-        counts = np.isfinite(x).sum(axis=0)
-        if x.shape[0] and (counts == 0).any():
-            j = int(np.argmin(counts))
+        counts[label] = np.isfinite(x).sum(axis=0)
+        if x.shape[0] and (counts[label] == 0).any():
+            j = int(np.argmin(counts[label]))
             return CheckResult(
                 name=name, status=Status.FAIL,
                 summary=f"{label} has no finite values for {labels[j]}",
                 action="Fix how the inputs are loaded; a feature with no finite value "
                 "cannot be compared.",
             )
-        finite_rows[label] = int(counts.min()) if counts.size else 0
-        if counts.size and finite_rows[label] < x.shape[0]:
+        if counts[label].sum() < x.size:
             detail_lines.append(
-                f"- {label}: {int(x.size - counts.sum())} NaN or inf value(s) left out"
+                f"- {label}: {int(x.size - counts[label].sum())} NaN or inf value(s) left out"
             )
-    n_train = finite_rows["X_train"]
 
     thresholds, single = {}, {}
     bonferroni = float(np.sqrt(np.log(2.0 * n_feat / _DRIFT_ALPHA) / 2.0))
     uncorrected = float(np.sqrt(np.log(2.0 / _DRIFT_ALPHA) / 2.0))
+    n_tr = counts["X_train"].astype(float)
     for label in list(others):
-        m = finite_rows[label]
-        if m == 0 or n_train == 0:
-            detail_lines.append(f"- train vs {label} left out: a split has no rows")
-            del others[label]
-            continue
-        size = float(np.sqrt((n_train + m) / (n_train * m)))
-        warn_eff = float(user_warn) if user_warn is not None else max(0.1, bonferroni * size)
-        fail_eff = float(user_fail) if user_fail is not None else max(0.2, 2.0 * bonferroni * size)
-        if user_warn is None and user_fail is None and warn_eff >= 1.0:
+        m = counts[label].astype(float)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            size = np.where((n_tr > 0) & (m > 0), np.sqrt((n_tr + m) / (n_tr * m)), np.inf)
+        warn_eff = (np.full(n_feat, float(user_warn)) if user_warn is not None
+                    else np.maximum(0.1, bonferroni * size))
+        fail_eff = (np.full(n_feat, float(user_fail)) if user_fail is not None
+                    else np.maximum(0.2, 2.0 * bonferroni * size))
+        given = user_warn is not None or user_fail is not None
+        judged = np.isfinite(size) & (given | (warn_eff < 1.0))
+        if not judged.any():
             detail_lines.append(
-                f"- train vs {label} left out: with {n_train} and {m} rows the warn line "
-                f"would be {warn_eff:.2f}, above the largest possible KS distance of 1"
+                f"- train vs {label} left out: too few rows; the warn line would be above "
+                "the largest possible KS distance of 1"
             )
             del others[label]
             continue
-        thresholds[label] = (warn_eff, fail_eff)
-        single[label] = uncorrected * size
+        if not judged.all():
+            detail_lines.append(
+                f"- train vs {label}: {int((~judged).sum())} feature(s) left out, with too "
+                "few finite values to judge"
+            )
+        thresholds[label] = (np.where(judged, warn_eff, np.nan), np.where(judged, fail_eff, np.nan))
+        single[label] = np.where(judged, uncorrected * size, np.nan)
     if not others:
         return skip(name, "too few rows for any comparison to detect drift")
 
     comparisons = {
-        label: np.array([ks_distance(x_train[:, j], x[:, j]) for j in range(n_feat)])
+        label: np.where(
+            np.isnan(single[label]),
+            np.nan,
+            [ks_distance(x_train[:, j], x[:, j]) for j in range(n_feat)],
+        )
         for label, x in others.items()
     }
-    broad = {label: float(np.mean(ks > single[label])) for label, ks in comparisons.items()}
+    broad = {
+        label: float(np.mean(ks[~np.isnan(ks)] > single[label][~np.isnan(ks)]))
+        for label, ks in comparisons.items()
+    }
 
     ranked = []
     for label, ks in comparisons.items():
-        j = int(np.nanargmax(ks))
-        value = float(ks[j])
         warn_eff, fail_eff = thresholds[label]
-        if value > fail_eff:
-            rank = 2
-        elif value > warn_eff or broad[label] >= 0.5:
-            rank = 1
-        else:
-            rank = 0
-        ranked.append((rank, value, label, j))
+        rank = np.where(ks > fail_eff, 2, np.where(ks > warn_eff, 1, 0))
+        rank = np.where(np.isnan(ks), -1, rank)
+        j = int(np.lexsort((np.nan_to_num(ks, nan=-1.0), rank))[-1])
+        comp_rank = max(int(rank[j]), 1 if broad[label] >= 0.5 else 0)
+        ranked.append((comp_rank, float(ks[j]), label, j))
     rank, worst, worst_label, worst_feature = max(ranked, key=lambda r: (r[0], r[1]))
-    warn_ks, fail_ks = thresholds[worst_label]
+    warn_ks = float(thresholds[worst_label][0][worst_feature])
+    fail_ks = float(thresholds[worst_label][1][worst_feature])
     frac_shifted = broad[worst_label]
 
     all_ks = np.concatenate(list(comparisons.values()))
@@ -514,7 +525,7 @@ def drift(**context: Any) -> CheckResult:
     }
     detail_lines = [
         f"- train vs {label}: max KS {np.nanmax(ks):.3f} at {labels[int(np.nanargmax(ks))]}; "
-        f"{broad[label]:.0%} of features above the single-feature line {single[label]:.3f}"
+        f"{broad[label]:.0%} of features above {_line_text(single[label])}"
         for label, ks in comparisons.items()
     ] + detail_lines
     if user_warn is None:
@@ -584,6 +595,12 @@ drift.assumes = (
 )
 
 
+def _line_text(line: np.ndarray) -> str:
+    """The single-feature line, named by its value when every judged feature shares it."""
+    lo, hi = np.nanmin(line), np.nanmax(line)
+    return f"the single-feature line {hi:.3f}" if lo == hi else "their single-feature lines"
+
+
 def _drift_figure(
     plt, x_train, others, comparisons, thresholds, worst_label, worst_feature, labels,
     show_names,
@@ -601,9 +618,13 @@ def _drift_figure(
         ax_ks.set_xlim(-0.5, n_feat - 0.5)  # features are categories: keep the end markers in view
     else:
         ax_ks.plot(idx, ks, color=CYC[0], lw=0.7, label=f"train vs {fig_label}")
-    warn_line, fail_line = thresholds[fig_label]
-    ax_ks.axhline(warn_line, color=INK, lw=1.0, ls="--", label=f"warn line {warn_line:.2f}")
-    ax_ks.axhline(fail_line, color=RED, lw=1.0, ls=":", label=f"fail line {fail_line:.2f}")
+    for line, color, ls, kind in zip(thresholds[fig_label], (INK, RED), ("--", ":"),
+                                     ("warn", "fail"), strict=True):
+        lo, hi = np.nanmin(line), np.nanmax(line)
+        if lo == hi:
+            ax_ks.axhline(hi, color=color, lw=1.0, ls=ls, label=f"{kind} line {hi:.2f}")
+        else:  # lines differ where features have different numbers of finite values
+            ax_ks.plot(idx, line, color=color, lw=1.0, ls=ls, label=f"{kind} line")
     if n_feat <= 30:
         ax_ks.set_xticks(idx)
         if show_names:
@@ -615,6 +636,7 @@ def _drift_figure(
     # Histograms of the worst feature in every split.
     columns = {"train": x_train[:, worst_feature]}
     columns.update({label: x[:, worst_feature] for label, x in others.items()})
+    columns = {label: col[np.isfinite(col)] for label, col in columns.items()}
     bins = np.histogram_bin_edges(np.concatenate(list(columns.values())), bins=30)
     styles = {"train": (INK, "-"), "X_val": (CYC[0], "--"), "X_test": (CYC[1], ":")}
     for label, col in columns.items():

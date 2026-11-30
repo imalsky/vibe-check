@@ -59,7 +59,9 @@ Fixes from a review of 0.1.0. Each has a regression test.
 - `distribution.drift` and `distribution.coverage` use a given FAIL line
   even when the default WARN line would SKIP for too few rows. Drift leaves
   NaN and inf out of each KS distance and FAILs a split with no finite value
-  for a feature; all-NaN splits passed with a KS distance of 0.
+  for a feature; all-NaN splits passed with a KS distance of 0. Each
+  feature's lines use its own finite values, so one sparse feature cannot
+  hide drift in the others.
 - `leakage.split_overlap` leaves rows with NaN or inf out and counts them.
   One NaN in a training row made every distance NaN, so near-duplicates
   passed.

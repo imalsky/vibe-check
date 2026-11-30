@@ -345,3 +345,24 @@ def test_drift_fails_a_feature_with_no_finite_values_and_ignores_scattered_nan()
     result = distribution.drift(X_train=x_train, X_test=x_test)
     assert result.status is vc.Status.PASS, result.summary
     assert "NaN or inf value(s) left out" in result.details
+
+
+def test_one_sparse_feature_does_not_hide_drift_in_the_others():
+    rng = np.random.default_rng(1)
+    x_train = rng.normal(size=(1000, 2))
+    x_test = rng.normal(size=(1000, 2))
+    x_test[:, 0] += 5.0  # strong drift in feature 0
+    x_test[1:, 1] = np.nan  # feature 1 keeps a single finite value
+    result = distribution.drift(X_train=x_train, X_test=x_test)
+    assert result.status is vc.Status.FAIL, result.summary
+    assert "feature 0" in result.summary
+
+
+def test_drift_figure_leaves_nan_out():
+    pytest.importorskip("matplotlib")
+    rng = np.random.default_rng(2)
+    x_train, x_test = rng.normal(size=(500, 1)), rng.normal(size=(500, 1)) + 3.0
+    x_test[0, 0] = np.nan
+    result = distribution.drift(X_train=x_train, X_test=x_test, metadata={"make_figures": True})
+    assert result.status is vc.Status.FAIL, result.summary
+    assert result.figures
