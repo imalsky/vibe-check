@@ -2,6 +2,12 @@
 code-for-science-and-society-invoice/
 private/
 
+# --- Local working files: kept on this machine, never published ---
+/CLAUDE.md
+/oracle.md
+/notes.md
+/todo.md
+
 # --- Python ---
 __pycache__/
 *.py[cod]
