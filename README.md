@@ -141,6 +141,14 @@ the gap vibe-check fills.
 Version 0.1.0 was released on 2026-11-30. The public API may change before
 1.0. See `CHANGELOG.md`.
 
+## Citing
+
+Cite the archived software with
+[doi:10.5281/zenodo.24697057](https://doi.org/10.5281/zenodo.24697057),
+which covers every version; version 0.1.0 alone is
+[doi:10.5281/zenodo.24697058](https://doi.org/10.5281/zenodo.24697058).
+`CITATION.cff` holds the full citation.
+
 ## License
 
 MIT. See `LICENSE`.
