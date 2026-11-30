@@ -22,6 +22,8 @@ pip install "vibe-check-ml[viz]"
 The core needs only numpy. The `viz` extra adds matplotlib for report figures.
 The distribution is named `vibe-check-ml`; the module you import is `vibecheck`.
 To work on the code, clone the repository and run `pip install -e ".[dev,viz]"`.
+The unrelated PyPI package `vibecheck` also installs a module named `vibecheck`,
+so do not install both in one environment.
 
 ## Example
 
@@ -136,8 +138,8 @@ the gap vibe-check fills.
 
 ## Status
 
-Version 0.1.0 is prepared but not yet tagged or published. The public API may
-change before 1.0. See `CHANGELOG.md`.
+Version 0.1.0 was released on 2026-11-30. The public API may change before
+1.0. See `CHANGELOG.md`.
 
 ## License
 
