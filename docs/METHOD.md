@@ -106,10 +106,10 @@ verdict uses the mean of $e_i$ over samples.
 
 `_spectral_bands` splits the error by wavenumber. With $P$ the power of
 the discrete Fourier transform over the field axes, summed over samples
-and channels, and $k_\max$ the largest wavenumber magnitude on the grid,
+and channels, and $k_{\max}$ the largest wavenumber magnitude on the grid,
 each mode goes to band
 
-$$b(\mathbf{k}) = \min\left(\left\lfloor 3\,|\mathbf{k}| / k_\max \right\rfloor,\; 2\right),$$
+$$b(\mathbf{k}) = \min\left(\left\lfloor 3\,|\mathbf{k}| / k_{\max} \right\rfloor,\; 2\right),$$
 
 so the bands are the low, mid, and high thirds of $|\mathbf{k}|$. The
 relative error of band $b$ is
@@ -165,7 +165,7 @@ timed call includes the conversion of the output to numpy.
 - PDEBench (Takamoto et al. 2022, Appendix B) defines its Fourier-space
   RMSE on fixed wavenumber bands (0 to 4, 5 to 12, and 13 and above) and
   divides by the number of modes in the band. This code splits at thirds
-  of $k_\max$, so the bands follow the grid, and divides by the true
+  of $k_{\max}$, so the bands follow the grid, and divides by the true
   energy in the band, so $r_b$ is a relative error.
 - The drift thresholds use the large-sample form of the KS critical
   value at every sample size, not exact small-sample tables. A comparison
