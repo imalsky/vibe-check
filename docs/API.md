@@ -1,9 +1,9 @@
 # API
 
-The public names are `check`, `Report`, `CheckResult`, and `Status`, all
-imported from `vibecheck`. Names that start with an underscore, and the
-functions under `vibecheck.checks`, are internal and may change. What each
-field and argument means is in
+`vibecheck.__all__` exports four names: `check`, `Report`, `CheckResult`,
+and `Status`. Each check is also a function under `vibecheck.checks` that
+can be called on its own with the same keyword arguments; its docstring is
+its reference. What each field and argument means is in
 [`VALIDATION_CONTRACT.md`](VALIDATION_CONTRACT.md); this page lists the
 signatures.
 
